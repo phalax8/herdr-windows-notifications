@@ -22,7 +22,17 @@ Comprobado el 2026-12-27 con una prueba en Windows 11 y herdr-app 0.1.21:
 - El título y el texto se añaden con `CreateTextNode`, nunca concatenados en el XML.
 - Mientras el proceso que envió la notificación sigue vivo, recibe el evento `Activated`. Desde él, `SetForegroundWindow` trajo Herdr al frente y `herdr-app do agent.focus --terminal <id>` respondió `ok`.
 
-Sin comprobar: qué ocurre al pulsar la notificación cuando ese proceso ya ha terminado, si el proceso sobrevive al cierre del mod, y el clic con la ventana minimizada.
+Comprobado en T1:
+
+- `cx.spawn(fn, { owner: null })` no sobrevive al cierre de su copia: empieza, pero no continúa tras el siguiente `await`, aunque quede otra copia abierta. No depende de cuándo se cierre.
+- Si el aviso sigue abierto mientras espera a `exec`, herdr-app dibuja un recuadro vacío durante unos 0,8 s. `"overlay": { "frame": "none" }` en `mod.json` no lo quita en los avisos.
+- Una copia fija del mod en `floating` puede hacer el trabajo: el aviso deja los datos en una cola a nivel de módulo y se cierra en `init()`. La copia fija ocupa 0 × 0 y no se ve ningún recuadro.
+- Un proceso iniciado con `Start-Process -WindowStyle Hidden` sin redirecciones sobrevive al `exec` que lo lanzó y no lo deja esperando.
+- Desde el `exec` hasta que Windows acepta la notificación pasan entre 0,7 y 1 s. Cada proceso de escucha ocupa unos 90 MB.
+- Una sola escucha atiende varias notificaciones por una canalización con nombre: 20 pendientes ocupan 86 MB en total. Con tres lanzadores a la vez, el mutex deja una sola. La respuesta tarda 1,5 s en frío y 0,6 s en caliente, con los 500 ms de margen para `Failed` incluidos.
+- La escucha necesita `powershell.exe -MTA`. En STA, `Show` desde otro subproceso falla con `RPC_E_WRONG_THREAD` (0x8001010E).
+
+Sin comprobar: qué ocurre al pulsar la notificación cuando el proceso de escucha ya ha terminado, el clic con la ventana minimizada y el modo No molestar.
 
 ## Publicación
 

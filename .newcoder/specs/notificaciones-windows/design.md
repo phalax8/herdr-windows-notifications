@@ -17,7 +17,9 @@ El repositorio aún no tiene código: solo la spec y la configuración. El dise�
 
 - El layout elige con `"toast": "windows-toast"` qué mod muestra las notificaciones, tanto las de Herdr como las de `notify()`. Cada una abre una copia del mod en un overlay.
 - La guía pide que un mod que delega en el sistema cierre su overlay enseguida.
-- Las tareas de una copia se cancelan al cerrarla. Según `gpui-kit.d.ts`, `cx.spawn(fn, { owner: null })` crea una tarea que sobrevive a todas las vistas.
+- Las tareas de una copia se cortan al cerrarla, también con `cx.spawn(fn, { owner: null })` (comprobado en T1).
+- Un aviso que sigue abierto muestra un recuadro, aunque no dibuje nada, y `frame: "none"` no lo quita (comprobado en T1).
+- Una copia en `floating` recibe `props().float`, vive mientras el layout está activo y puede ocupar 0 × 0 (comprobado en T1).
 - El código de módulo se comparte entre copias, así que puede guardar estado común.
 - `exec()` devuelve la salida solo cuando el programa termina. No sirve para saber que la notificación ya se mostró mientras el proceso sigue esperando el clic.
 - `herdr-app check` ejecuta `init()` de verdad. `checking()` permite evitar efectos secundarios.
@@ -25,76 +27,89 @@ El repositorio aún no tiene código: solo la spec y la configuración. El dise�
 
 **Hechos de Windows ya comprobados** (en `AGENTS.md`): AppUserModelID igual a la ruta del ejecutable, WinRT desde `powershell.exe` 5.1, compilación con `CSharpCodeProvider`, y foco y `agent.focus` desde el evento `Activated`.
 
-**Pendiente de comprobar.** Esto debe resolverse en la primera tarea, antes de construir el resto:
+**Resultados de T1** (en `AGENTS.md`). El supuesto de `owner: null` falló y el del proceso independiente se confirmó. Falta comprobar, antes de construir el resto:
 
-1. Una tarea con `owner: null` sigue viva tras `closeOverlay` y puede llamar a `exec` y `notify`.
-2. El proceso de escucha sobrevive al final del `exec` que lo lanzó.
-3. El clic funciona con la ventana minimizada.
-4. `herdr-app do <comando> '<json>'` ejecuta la acción con sus argumentos.
-5. Con No molestar activo, Windows acepta la notificación sin emitir `Failed`.
+1. El clic con la ventana minimizada.
+2. `herdr-app do <comando> '<json>'` con argumentos, desde el proceso de escucha.
+3. Con No molestar activo, Windows acepta la notificación sin emitir `Failed`.
 
 ## Arquitectura
 
-El sistema tiene tres piezas: el **mod** decide la vía, el **lanzador** confirma si Windows aceptó la notificación y el **proceso de escucha** la muestra y atiende el clic. Lanzador y escucha son dos modos del mismo script.
+El sistema tiene cuatro piezas:
+
+- La **copia de aviso** es la que herdr-app abre con cada notificación. Solo pasa los datos y se cierra.
+- La **copia fija** vive en `floating`, no se ve y hace el trabajo.
+- El **lanzador** entrega la notificación al proceso de escucha y devuelve si Windows la aceptó.
+- El **proceso de escucha** es único: muestra todas las notificaciones y atiende sus clics.
 
 ```mermaid
 sequenceDiagram
     participant H as herdr-app
-    participant M as Mod windows-toast
+    participant A as Copia de aviso
+    participant F as Copia fija
     participant L as Lanzador (toast.ps1)
-    participant E as Escucha (toast.ps1)
+    participant E as Escucha única (toast.ps1)
     participant W as Windows
 
-    H->>M: overlay con props()
-    M->>M: captura props y prepara la carga
-    M->>H: closeOverlay()
-    M->>L: exec(powershell.exe, carga)
-    L->>E: inicia proceso independiente
+    H->>A: overlay con props()
+    A->>F: datos en la cola
+    A->>H: closeOverlay()
+    F->>L: exec(powershell.exe, carga)
+    opt No hay escucha
+        L->>E: inicia proceso independiente
+    end
+    L->>E: carga por la canalización
     E->>W: ToastNotifier.Show
     alt Windows la acepta
-        E-->>L: evento ok
-        L-->>M: código 0
+        E-->>L: ok
+        L-->>F: código 0
         W-->>E: Activated (clic)
         E->>H: ventana al frente
         E->>H: herdr-app do acción
     else Falla
-        E-->>L: evento fail o fin del proceso
-        L-->>M: código distinto de 0
-        M->>H: marca y notify() con los datos originales
-        H->>M: overlay nuevo
-        M->>M: dibuja el aviso interno
+        E-->>L: fail, o sin respuesta
+        L-->>F: código distinto de 0
+        F->>H: marca y notify() con los datos originales
+        H->>A: overlay nuevo
+        A->>A: dibuja el aviso interno
     end
 ```
 
 **Flujo normal**
 
-1. `init()` copia `props()`. Si la notificación está marcada para el aviso interno, la dibuja y termina.
-2. En otro caso, inicia una tarea con `owner: null` y cierra el overlay. No se dibuja contenido.
-3. La tarea sanea los datos, los codifica y ejecuta el lanzador.
-4. El lanzador inicia la escucha y espera su señal.
-5. La escucha construye la notificación, la muestra y espera 500 ms por si llega `Failed`. Después señala `ok`.
+1. `init()` mira `props()`. Con `float` es la copia fija; en otro caso es una copia de aviso.
+2. La copia de aviso copia `props()`. Si la notificación está marcada para el aviso interno, la dibuja y termina.
+3. En otro caso deja los datos en la cola y cierra el overlay en el propio `init()`. No se ve ningún recuadro.
+4. La copia fija sanea y codifica los datos y ejecuta el lanzador. Las entregas no se esperan unas a otras.
+5. La escucha muestra la notificación, espera 500 ms por si llega `Failed` y responde `ok`.
+
+**Sin copia fija**
+
+- Si el layout tiene la clave `toast` pero no el bloque flotante, la copia de aviso hace la entrega ella misma y se cierra al conocer el resultado.
+- Funciona igual, pero Herdr muestra un recuadro vacío durante cerca de un segundo.
 
 **Recuperación**
 
 - Cualquier fallo (`exec` rechazado, código distinto de 0 o error al preparar la carga) lleva al mismo punto: el mod marca la notificación y vuelve a publicarla con `notify()`.
 - La copia nueva consume la marca y dibuja el aviso interno. Así recibe su `timeout` completo y no se forma un bucle.
+- Al cerrarse la copia fija (por ejemplo, al cambiar de layout), vuelve a publicar como aviso interno lo que quede en la cola sin empezar.
 - Si `platform` no es `windows`, el mod dibuja directamente el aviso interno.
 
 **Clic**
 
-- La escucha pasa primero la ventana al frente y después ejecuta la acción. Un fallo de la acción no afecta al foco.
+- La escucha pasa primero la ventana al frente y después ejecuta la acción de esa notificación. Un fallo de la acción no afecta al foco.
 - Solo `Activated` ejecuta acciones. `Dismissed` nunca lo hace.
-- La escucha vive como máximo 30 minutos y la notificación caduca al mismo tiempo. No debería quedar en el Centro de notificaciones sin un proceso que atienda el clic.
+- Cada notificación caduca a los 30 minutos. La escucha termina cuando no le queda ninguna pendiente.
 
 ## Componentes
 
 | Componente | Responsabilidad | Ubicación |
 |---|---|---|
-| Vista del mod | Capturar `props()`, elegir la vía, cerrar el overlay, lanzar la entrega y recuperar los fallos. Con `checking()` no ejecuta nada. | `mods/windows-toast/main.js` |
+| Vista del mod | Distinguir la copia fija de la de aviso, mantener la cola, cerrar el overlay, lanzar la entrega y recuperar los fallos. Con `checking()` no ejecuta nada. | `mods/windows-toast/main.js` |
 | Preparación de datos | Funciones puras: sanear y recortar textos, normalizar nivel y duración, validar el icono, codificar la carga y calcular la firma. No importa `herdr`. | `mods/windows-toast/payload.js` |
 | Aviso interno | Reproducir el aspecto y el clic del mod de serie `toast`, incluidos `fitHeight` y el caso `needs login` con su botón de copiar. | `mods/windows-toast/internal-toast.js` |
-| Lanzador | Iniciar la escucha, esperar su señal y devolver el resultado como código de salida. | `mods/windows-toast/toast.ps1`, modo `launch` |
-| Proceso de escucha | Compilar el código C#, señalar el resultado y controlar su propia vida. | `mods/windows-toast/toast.ps1`, modo `listen` |
+| Lanzador | Entregar la carga a la escucha, iniciarla si no existe y devolver el resultado como código de salida. | `mods/windows-toast/toast.ps1`, modo `launch` |
+| Proceso de escucha | Compilar el código C#, garantizar que solo hay uno, atender la canalización y terminar cuando no quedan notificaciones. | `mods/windows-toast/toast.ps1`, modo `listen` |
 | Notificación nativa | Crear el XML con DOM, mostrarlo, recibir eventos, pasar la ventana al frente y ejecutar la acción. | `mods/windows-toast/ToastHost.cs` |
 | Manifiesto | Declarar `{ "place": "none" }` para que el mod no se acople al layout. | `mods/windows-toast/mod.json` |
 | Pruebas automáticas | Comprobar la preparación de datos, incluida la validación del icono. | `tests/payload.test.mjs` |
@@ -150,10 +165,16 @@ Los campos ausentes se omiten. La carga viaja como `encodeURIComponent(JSON.stri
 **Activación en un layout personal**
 
 ```json
-{ "id": "root", "type": "row", "toast": "windows-toast", "children": [] }
+{
+  "id": "root", "type": "row", "children": [],
+  "toast": "windows-toast",
+  "floating": [
+    { "id": "windows-toast", "content": { "mod": "windows-toast" }, "edge": "bottom", "align": "end" }
+  ]
+}
 ```
 
-Es un ejemplo parcial: la clave se añade a la raíz del layout existente.
+Es un ejemplo parcial: la clave y el bloque se añaden a la raíz del layout existente, sin quitar otros bloques de `floating`.
 
 **Módulos JavaScript**
 
@@ -187,25 +208,30 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 
 **Del lanzador a la escucha**
 
-- `Start-Process` con ventana oculta y sin redirecciones. La escucha no debe heredar los canales de salida, porque `exec` podría quedarse esperando.
-- Dos eventos con nombre, `Local\herdr-windows-toast-<guid>-ok` y `-fail`. El `guid` es nuevo en cada envío.
-- El lanzador espera cualquiera de los eventos o el final del proceso. Si vence el plazo, termina la escucha y vuelve a mirar `ok` antes de declarar el fallo.
+- Canalización con nombre `herdr-windows-toast-<sesión>-<versión>`, con acceso solo para el usuario actual. La versión es un hash de los archivos del mod, para que una actualización no hable con una escucha antigua.
+- Cada conexión lleva una carga y recibe `ok` o `fail`.
+- Si nadie escucha, el lanzador inicia la escucha con `Start-Process`, ventana oculta y sin redirecciones, y reintenta la conexión. La escucha no debe heredar los canales de salida, porque `exec` podría quedarse esperando.
+- La escucha arranca con `-MTA`, porque atiende cada conexión en un subproceso distinto (comprobado en T1).
+- Un mutex con el mismo nombre garantiza una sola escucha. Si dos lanzadores la inician a la vez, la segunda termina y ambos usan la primera.
+- El plazo total es de 10 s. Si vence, el lanzador cancela esa notificación por la canalización antes de declarar el fallo.
+- Al terminar, la escucha deja de aceptar conexiones y libera el mutex antes de salir. Un lanzador que llegue en ese momento no conecta e inicia otra.
 
 **De la escucha a Windows**
 
 - Plantilla fija `ToastGeneric`. Título y texto se añaden con `CreateTextNode`; los atributos, con `SetAttribute`.
 - `<audio silent="true"/>` siempre.
 - `duration` en `toast` y el icono como `appLogoOverride`.
-- `ExpirationTime` coincide con el fin de la escucha.
+- `ExpirationTime` es de 30 minutos.
 - Antes de mostrar se consulta `Setting`. El error `0x80070490` se ignora; un valor distinto de `Enabled` es un fallo.
 
 | Evento | Respuesta |
 |---|---|
-| `Activated` | Ventana al frente, acción si existe y fin |
-| `Dismissed: UserCanceled` o `ApplicationHidden` | Fin, sin acción |
+| `Activated` | Ventana al frente, acción si existe y deja de estar pendiente |
+| `Dismissed: UserCanceled` o `ApplicationHidden` | Deja de estar pendiente, sin acción |
 | `Dismissed: TimedOut` | Sigue esperando: puede estar en el Centro de notificaciones |
 | `Failed` antes de señalar | Señal `fail` |
-| Fin de herdr-app o 30 minutos | Retira la notificación y termina |
+| Fin de herdr-app | Retira todas las notificaciones y termina |
+| 30 minutos | Retira esa notificación |
 
 **De la escucha a herdr-app**
 
@@ -222,8 +248,8 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 
 - **Requisitos:** Windows 11, herdr-app instalado en `%LOCALAPPDATA%\Programs\herdr-app\` y `powershell.exe` 5.1. La comprobación previa se hizo con herdr-app 0.1.21.
 - **Dependencias:** ninguna que instalar. Se usan .NET Framework y los `.winmd` incluidos en Windows.
-- **Instalación:** copiar `mods/windows-toast/` a `~/.config/herdr-app/mods/` y añadir la clave `toast` a un layout personal. No se registra nada en Windows ni se piden permisos de administrador.
-- **Desinstalación:** quitar la clave y la carpeta.
+- **Instalación:** copiar `mods/windows-toast/` a `~/.config/herdr-app/mods/` y añadir la clave `toast` y el bloque flotante a un layout personal. No se registra nada en Windows ni se piden permisos de administrador.
+- **Desinstalación:** quitar la clave, el bloque flotante y la carpeta.
 - **Archivos PowerShell:** se guardan solo con ASCII, porque PowerShell 5.1 no interpreta como UTF-8 un script sin BOM.
 - **Verificación automática:** `herdr-app check mods/windows-toast` y `node --test tests/payload.test.mjs`. Node solo se usa en desarrollo.
 - **Verificación en la aplicación:** seguir `tests/manual.md`, porque `check` no cubre los estados asíncronos.
@@ -231,9 +257,10 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 
 ## Decisiones
 
-**D1. Cerrar el overlay al instante y seguir en una tarea con `owner: null`**
-- *Descartado:* mantener abierto un overlay vacío hasta conocer el resultado. Podría verse un marco vacío y el overlay podría caducar antes de detectar un fallo.
-- *Alternativa si falla la prueba 1:* usar ese overlay vacío, aceptando el posible marco.
+**D1. Cerrar el aviso al instante y trabajar en una copia fija del mod**
+- *Descartado:* seguir en una tarea con `owner: null`. T1 demostró que se corta al cerrar la copia.
+- *Descartado como vía principal:* mantener el overlay abierto hasta conocer el resultado, porque se ve un recuadro vacío. Queda como respaldo si falta la copia fija.
+- *Coste:* un bloque más en el layout al instalar.
 
 **D2. Volver a publicar con `notify()` cuando Windows falla**
 - *Descartado:* abrir el mod `toast` con `openOverlay()`. Sería un diálogo, un popup o una ventana, sin la posición ni la caducidad de una notificación.
@@ -245,11 +272,12 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 
 **D4. Separar lanzador y proceso de escucha**
 - *Descartado:* un único proceso dentro de `exec()`. El mod no sabría a tiempo si hubo éxito, y el límite de 10 minutos acortaría la vida del clic.
-- *Alternativa si falla la prueba 2:* un único proceso que avise mediante un archivo temporal sin contenido de la notificación, con vida inferior a 10 minutos.
+- T1 confirmó que la escucha sobrevive al `exec` que la inicia.
 
-**D5. Un proceso por notificación, con 30 minutos de vida**
-- *Descartado:* un servicio residente compartido. Ahorraría memoria con muchas notificaciones, pero exige cola, arranque único y recuperación.
-- *Descartado:* esperar sin límite, porque acumularía procesos.
+**D5. Una sola escucha para todas las notificaciones, con 30 minutos de vida por notificación**
+- *Descartado:* un proceso por notificación. T1 midió unos 90 MB en cada uno, cerca de 1,8 GB con 20 pendientes.
+- *Descartado:* una escucha residente. Ocuparía memoria sin notificaciones pendientes.
+- *Descartado:* esperar el clic sin límite.
 - *Consecuencia:* pasados 30 minutos, la notificación desaparece del Centro de notificaciones.
 
 **D6. Atender el clic con el evento `Activated`**
@@ -273,21 +301,22 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 - *Descartado:* distribuir PNG de los iconos de serie. Quedarían desfasados y no cubrirían iconos personales.
 - *Consecuencia:* las notificaciones de los agentes salen a nombre de Herdr, sin el icono del agente, como permite R3.4.
 
-**D11. Compilar el C# en cada ejecución**
+**D11. Compilar el C# cada vez que arranca la escucha**
 - *Descartado:* guardar una DLL. Ahorraría unos 0,2 s, pero obliga a gestionar versiones y deja un binario en disco.
 
 ## Riesgos
 
 | Riesgo | Mitigación |
 |---|---|
-| La tarea con `owner: null` no sobrevive al cierre | Probarlo primero. Si falla, aplicar la alternativa de D1. |
-| `exec` termina también los procesos hijos | Probarlo primero. Si falla, aplicar la alternativa de D4. |
+| Falta la copia fija en el layout | Entregar desde la copia de aviso y explicar en el README el recuadro vacío. |
+| La copia fija se cierra durante una entrega (cambio de layout) | Volver a publicar lo que siga en la cola. Una entrega ya iniciada continúa, pero si Windows falla en ese instante no se recupera. |
 | Windows no permite pasar la ventana al frente, o falla si está minimizada | Pedir el foco dentro de `Activated`, antes de ejecutar la acción, y probar ventana normal, minimizada y maximizada. |
 | `Failed` llega después de los 500 ms y se pierde el aviso | Consultar antes `Setting`, provocar fallos en las pruebas y ajustar el margen con los resultados. |
-| El plazo vence justo al mostrar la notificación y aparece un duplicado | Terminar la escucha y volver a consultar `ok` antes de recuperar. En la ventana residual se prefiere un duplicado a una pérdida. |
+| El plazo vence justo al mostrar la notificación y aparece un duplicado | Cancelar la notificación en la escucha antes de recuperar. En la ventana residual se prefiere un duplicado a una pérdida. |
 | herdr-app se cierra o el mod se recarga durante la entrega | Limitación aceptada: no queda quien muestre el aviso interno si Windows falla en ese instante. |
 | Una directiva de empresa bloquea PowerShell o la compilación | El lanzador falla y se muestra el aviso interno. |
-| Muchas notificaciones acumulan procesos de PowerShell | Terminar al hacer clic, descartar, cerrar Herdr o cumplir 30 minutos. Medir la memoria con 20 notificaciones y reconsiderar D5 si es excesiva. |
+| La escucha única falla y afecta a todas las pendientes | Las ya mostradas pierden el clic; la siguiente entrega inicia otra escucha. Aislar los errores de cada notificación para que no la detengan. |
+| Otro programa del mismo usuario escribe en la canalización | Limitar el acceso al usuario actual. No gana permisos: ya puede ejecutar `herdr-app do`. |
 | El arranque de dos procesos retrasa el aviso | Medirlo en la prueba inicial. |
 | Un texto intenta inyectar código, marcado o argumentos | Carga codificada, nodos de texto, ejecución sin shell y pruebas con los caracteres de R6.1. |
 | Un icono provoca acceso a la red | Rechazar URL y rutas UNC. |
