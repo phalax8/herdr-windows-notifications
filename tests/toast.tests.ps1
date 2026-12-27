@@ -1,0 +1,77 @@
+# Tests toast.ps1 against Windows itself: sends notifications and reads them back.
+# Run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/toast.tests.ps1
+$ErrorActionPreference = 'Stop'
+$script = (Resolve-Path "$PSScriptRoot\..\mods\windows-toast\toast.ps1").Path
+$appId = 'Herdr.WindowsToast'
+$key = "HKCU:\Software\Classes\AppUserModelId\$appId"
+$session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+$pipeName = "herdr-windows-toast-$session"
+$shell = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
+$script:failures = 0
+[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+
+function Check([string]$Name, [bool]$Ok, [string]$Detail = '') {
+    if ($Ok) { "ok   $Name" } else { $script:failures++; "FAIL $Name $Detail" }
+}
+function Encode($Value) { [Uri]::EscapeDataString((ConvertTo-Json $Value -Compress)) }
+function Start-Mode([string]$Arguments) {
+    $p = Start-Process $shell -ArgumentList "-MTA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$script`" $Arguments" -WindowStyle Hidden -PassThru
+    [void]$p.Handle; $p
+}
+function Send([string]$Payload) { $p = Start-Mode "-Mode launch -Payload $Payload"; if (-not $p.WaitForExit(20000)) { $p.Kill(); return 'hung' }; $p.ExitCode }
+function Start-Listener([int]$Life) {
+    $p = Start-Mode "-Mode listen -LifeSeconds $Life"
+    for ($i = 0; $i -lt 100 -and -not ([IO.Directory]::GetFiles('\\.\pipe\') -like "*\$pipeName"); $i++) { Start-Sleep -Milliseconds 100 }
+    $p
+}
+function Get-Shown { @([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($appId)) }
+function Get-Texts($Toast) { @($Toast.Content.GetElementsByTagName('text') | ForEach-Object { $_.InnerText }) }
+
+$mutex = New-Object Threading.Mutex($false, "Local\$pipeName")
+if (-not $mutex.WaitOne(0)) { 'A listener is running: wait for it to end and try again.'; exit 3 }
+
+# Nobody answers: a fake listener that accepts and stays silent.
+$fake = New-Object IO.Pipes.NamedPipeServerStream($pipeName, 'InOut', 4, 'Byte', 'Asynchronous')
+[void]$fake.BeginWaitForConnection($null, $null)
+$code = Send (Encode @{ v = 1; title = 'never shown' })
+Check 'exit code 2 when the listener does not answer' ($code -eq 2) "got $code"
+$fake.Dispose(); $mutex.ReleaseMutex()
+
+$listener = Start-Listener 9
+$sq = [string][char]39; $dq = [string][char]34; $tick = [string][char]96
+$emoji = [char]::ConvertFromUtf32(0x1F680); $accent = [string][char]0xF1
+$title = "T2 $dq$sq<b>&amp;</b> `$(calc) $tick$emoji$accent"
+$body = "line 1 </text><text>x`nline 2 %USERNAME% ; & | {0} \ `$env:TEMP"
+$launches = @(
+    (Start-Mode "-Mode launch -Payload $(Encode @{ v = 1; title = $title; body = $body })"),
+    (Start-Mode "-Mode launch -Payload $(Encode @{ v = 1; title = 'T2 title only' })"),
+    (Start-Mode "-Mode launch -Payload $(Encode @{ v = 1; title = 'T2 third' })"))
+$launches | ForEach-Object { [void]$_.WaitForExit(20000) }
+$codes = ($launches | ForEach-Object ExitCode) -join ','
+Check 'exit code 0 for three notifications at once' ($codes -eq '0,0,0') "got $codes"
+$shown = Get-Shown
+Check 'every notification is shown once' ($shown.Count -eq 3) "got $($shown.Count)"
+$main = $shown | Where-Object { (Get-Texts $_)[0] -eq $title }
+Check 'notificaciones-windows:R1.4 title and body are shown' ($main -and (Get-Texts $main)[1] -ceq $body)
+Check 'notificaciones-windows:R6.1 special characters arrive as literal text' ($main -and (Get-Texts $main)[0] -ceq $title)
+Check 'notificaciones-windows:R6.2 nothing in the text runs as code' ($main -and (Get-Texts $main)[1].Contains('$env:TEMP') -and (Get-Texts $main)[0].Contains('$(calc)'))
+Check 'notificaciones-windows:R6.3 nothing in the text becomes markup' ($main -and $main.Content.GetElementsByTagName('b').Count -eq 0 -and (Get-Texts $main).Count -eq 2)
+$loud = @($shown | Where-Object { $_.Content.GetElementsByTagName('audio').Item(0).GetAttribute('silent') -ne 'true' })
+Check 'notificaciones-windows:R7.1 notifications have no sound' ($shown.Count -gt 0 -and $loud.Count -eq 0)
+
+$codes = @('not-json', (Encode @{ v = 2; title = 'x' }), (Encode @{ v = 1 })) | ForEach-Object { Send $_ }
+Check 'exit code 1 for payloads it can not show' (($codes -join ',') -eq '1,1,1') "got $($codes -join ',')"
+$second = Start-Mode '-Mode listen'
+[void]$second.WaitForExit(10000)
+Check 'a second listener ends by itself' ($second.ExitCode -eq 0 -and -not $listener.HasExited) "got $($second.ExitCode)"
+Check 'the app id exists while listening' (Test-Path $key)
+[void]$listener.WaitForExit(25000)
+Check 'the listener ends by itself' ($listener.HasExited -and $listener.ExitCode -eq 0)
+Check 'the app id is removed at the end' (-not (Test-Path $key))
+
+$listener = Start-Listener 60
+(Get-Item $script).LastWriteTime = Get-Date
+[void]$listener.WaitForExit(6000)
+Check 'the listener ends when the mod files change' ($listener.HasExited -and -not (Test-Path $key))
+if ($script:failures) { "$script:failures failed"; exit 1 }
+'all passed'

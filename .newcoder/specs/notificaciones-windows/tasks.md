@@ -19,18 +19,18 @@ owners: [Jose Manuel Aceituno]
     - [x] **T1.7** Anotar los resultados en `AGENTS.md` y retirar el mod de prueba
     - [x] **T1.8** Si falla la prueba 1 o la 2, parar y acordar con la persona la alternativa de D1 o D4, y actualizar el diseño antes de seguir
     - [x] **T1.9** Comprobar con un prototipo que una sola escucha atiende varias notificaciones por una canalización con nombre, y medir su memoria
-- [ ] **T2** Mostrar una notificación nativa con título y texto desde `toast.ps1` · _R1.4, R6.1, R6.2, R6.3, R7.1_ · depende de: T1
-    - [ ] **T2.1** Crear `mods/windows-toast/toast.ps1`, solo con ASCII, con los parámetros `-Mode launch|listen` y `-Payload`
-    - [ ] **T2.2** Decodificar la carga y leerla como JSON, sin evaluar nunca su contenido como código
-    - [ ] **T2.3** Crear `mods/windows-toast/ToastHost.cs` y compilarlo en cada ejecución con `CSharpCodeProvider` y los `.winmd` de Windows
-    - [ ] **T2.4** Construir la plantilla `ToastGeneric` con DOM: título y texto con `CreateTextNode`, y `<audio silent="true"/>` siempre
-    - [ ] **T2.5** Crear al arrancar la escucha la clave de `HKCU` con el AppUserModelID propio y el activador COM, borrarla al terminar, y fallar si no se puede crear o si `herdr-app.exe` no existe
-    - [ ] **T2.6** Consultar `Setting` antes de `Show`: ignorar `0x80070490` y tratar como fallo cualquier otro valor distinto de `Enabled`
-    - [ ] **T2.7** En modo `launch`, entregar la carga por la canalización con nombre, iniciando la escucha si no existe; la escucha responde `ok` tras 500 ms sin `Failed`
-    - [ ] **T2.8** Si vencen los 10 s, cancelar la notificación por la canalización antes de declarar el fallo
-    - [ ] **T2.9** Devolver los códigos 0, 1 y 2, y escribir el motivo en `stderr` sin título ni texto
-    - [ ] **T2.10** Garantizar una sola escucha con un mutex, también si dos lanzadores la inician a la vez, y limitar provisionalmente su vida
-    - [ ] **T2.11** Crear `tests/manual.md` con los casos desde la terminal: comillas, `<`, `>`, `&`, `$`, acentos graves, saltos de línea, emojis, ausencia de sonido y cada código de salida
+- [x] **T2** Mostrar una notificación nativa con título y texto desde `toast.ps1` · _R1.4, R6.1, R6.2, R6.3, R7.1_ · depende de: T1
+    - [x] **T2.1** Crear `mods/windows-toast/toast.ps1`, solo con ASCII, con los parámetros `-Mode launch|listen` y `-Payload`
+    - [x] **T2.2** Decodificar la carga y leerla como JSON, sin evaluar nunca su contenido como código
+    - [x] **T2.3** Crear `mods/windows-toast/ToastHost.cs` y compilarlo en cada ejecución con `CSharpCodeProvider` y los `.winmd` de Windows
+    - [x] **T2.4** Construir la plantilla `ToastGeneric` con DOM: título y texto con `CreateTextNode`, y `<audio silent="true"/>` siempre
+    - [x] **T2.5** Crear al arrancar la escucha la clave de `HKCU` con el AppUserModelID propio y el activador COM, borrarla al terminar, y fallar si no se puede crear o si `herdr-app.exe` no existe
+    - [x] **T2.6** Consultar `Setting` antes de `Show`: ignorar `0x80070490` y tratar como fallo cualquier otro valor distinto de `Enabled`
+    - [x] **T2.7** En modo `launch`, entregar la carga por la canalización con nombre, iniciando la escucha si no existe; la escucha responde `ok` tras 500 ms sin `Failed`
+    - [x] **T2.8** Si vencen los 10 s, cancelar la notificación por la canalización antes de declarar el fallo
+    - [x] **T2.9** Devolver los códigos 0, 1 y 2, y escribir el motivo en `stderr` sin título ni texto
+    - [x] **T2.10** Garantizar una sola escucha con un mutex, también si dos lanzadores la inician a la vez, y limitar provisionalmente su vida
+    - [x] **T2.11** Crear `tests/manual.md` con los casos desde la terminal: comillas, `<`, `>`, `&`, `$`, acentos graves, saltos de línea, emojis, ausencia de sonido y cada código de salida
 - [ ] **T3** Conectar el mod con el lanzador para entregar las notificaciones de herdr-app de principio a fin · _R1.1, R1.2, R1.3, R2.1, R2.2, R6.1, R7.2_ · depende de: T2
     - [ ] **T3.1** Crear `mods/windows-toast/mod.json` con `{ "place": "none" }` y los campos que exige la guía
     - [ ] **T3.2** Crear `mods/windows-toast/payload.js`, sin importar `herdr`, con `buildPayload` y `encodePayload` para título y texto

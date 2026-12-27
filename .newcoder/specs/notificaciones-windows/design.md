@@ -204,12 +204,13 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 
 **Del lanzador a la escucha**
 
-- Canalización con nombre `herdr-windows-toast-<sesión>-<versión>`, con acceso solo para el usuario actual. La versión es un hash de los archivos del mod, para que una actualización no hable con una escucha antigua.
-- Cada conexión lleva una carga y recibe `ok` o `fail`.
-- Si nadie escucha, el lanzador inicia la escucha con `Start-Process`, ventana oculta y sin redirecciones, y reintenta la conexión. La escucha no debe heredar los canales de salida, porque `exec` podría quedarse esperando.
+- Canalización con nombre `herdr-windows-toast-<sesión>`, con acceso solo para el usuario actual. Si cambian los ficheros del mod, la escucha termina en un segundo y la siguiente entrega inicia la versión nueva. No hay una escucha por versión, porque compartirían la clave del registro.
+- Cada conexión lleva una petición: `show <id> <carga>` o `cancel <id>`.
+- La respuesta es `ok` o `fail <motivo>`, sin el título ni el texto.
+- Si nadie acepta la conexión, el lanzador inicia la escucha con `Start-Process`, ventana oculta y sin redirecciones, y reintenta la conexión. La escucha no debe heredar los canales de salida, porque `exec` podría quedarse esperando.
 - La escucha arranca con `-MTA`, porque atiende cada conexión en un subproceso distinto (comprobado en T1).
 - Un mutex con el mismo nombre garantiza una sola escucha. Si dos lanzadores la inician a la vez, la segunda termina y ambos usan la primera.
-- El plazo total es de 10 s. Si vence, el lanzador cancela esa notificación por la canalización antes de declarar el fallo.
+- El plazo total es de 10 s e incluye la escritura, que se bloquea si la escucha no lee. Si vence, el lanzador cancela esa notificación por la canalización antes de declarar el fallo.
 - Al terminar, la escucha deja de aceptar conexiones y libera el mutex antes de salir. Un lanzador que llegue en ese momento no conecta e inicia otra.
 
 **De la escucha a Windows**
