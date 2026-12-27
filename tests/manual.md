@@ -94,7 +94,15 @@ Con la clave y el bloque activos. Después de tocar la copia instalada, espera t
 |---|---|---|
 | Script ausente | Borra `toast.ps1` de la copia instalada y envía dos notificaciones idénticas y una con todos los campos | R4.2, R4.3 |
 | Error de compilación | Añade texto al final de `ToastHost.cs` en la copia instalada | R4.2, R4.3 |
+| La escucha no contesta | Sin ninguna escucha en marcha, ejecuta el comando de abajo en PowerShell y envía una notificación antes de que pase un minuto. El aviso interno tarda unos 10 s | R4.2, R4.3 |
 | Texto que Windows no admite | `notify({ title: "\u0001" })` | R6.4 |
 | Notificaciones desactivadas | Desactiva «Herdr» en Configuración > Sistema > Notificaciones | R4.2 |
+
+Una escucha falsa que acepta la conexión y calla:
+
+```powershell
+$n = "herdr-windows-toast-$((Get-Process -Id $PID).SessionId)"
+$p = [IO.Pipes.NamedPipeServerStream]::new($n, 'InOut', 1, 'Byte', 'Asynchronous'); $p.BeginWaitForConnection($null, $null); Start-Sleep 60; $p.Dispose()
+```
 
 Al terminar, vuelve a tu layout y borra la copia y la carpeta del mod.
