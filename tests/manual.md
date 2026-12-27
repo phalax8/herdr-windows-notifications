@@ -6,7 +6,7 @@ Lo que las pruebas automáticas no pueden ver. Antes de empezar, pasa las autom�
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/toast.tests.ps1
 ```
 
-Muestran tres notificaciones y tardan menos de un minuto. Si hay una escucha en marcha, terminan con código 3: espera a que acabe.
+Muestran varias notificaciones y tardan menos de un minuto. Si hay una escucha en marcha, terminan con código 3: espera a que acabe.
 
 ## Desde la terminal
 
