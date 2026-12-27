@@ -25,8 +25,14 @@ Desactiva No molestar para verlas en pantalla.
 | Caso | Pasos | Resultado esperado | Criterios |
 |---|---|---|---|
 | Título y texto | `Send-Toast 'Hola' 'Texto de prueba'` | Aparece una notificación de «Herdr» con ambos textos. Código 0 | R1.4 |
-| Caracteres especiales | `Send-Toast '"comillas" <b>&amp;</b> $(calc)' "acento grave `` y 🚀`notra línea"` | Se ve todo tal cual, con el emoji y el salto de línea. No se abre la calculadora | R6.1, R6.2, R6.3 |
+| Caracteres especiales | El comando de abajo | Se ve todo tal cual, con el emoji y el salto de línea. No se abre la calculadora | R6.1, R6.2, R6.3 |
 | Sin sonido | Cualquiera de las anteriores, con el volumen activo | No suena nada | R7.1 |
 | Notificaciones desactivadas | En Configuración > Sistema > Notificaciones, desactiva «Herdr» y envía una | No aparece. Código 1 y el motivo `DisabledForApplication` | R4.2 |
+
+Caracteres especiales:
+
+```powershell
+Send-Toast '"comillas" <b>&amp;</b> $(calc)' "acento grave `` y 🚀`notra línea"
+```
 
 Los códigos 1 (carga no válida) y 2 (la escucha no contesta) los cubren las pruebas automáticas.

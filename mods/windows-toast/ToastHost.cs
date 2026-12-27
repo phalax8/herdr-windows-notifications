@@ -62,11 +62,12 @@ public static class ToastHost
             notifier = ToastNotificationManager.CreateToastNotifier(appId);
             lastDelivery = DateTime.UtcNow;
             string version = Version(watchedFiles);
+            Exception failure = null;
             var accept = new Thread(delegate()
             {
                 // Sin canalización no hay nada que escuchar: termina y deja limpiar a Run.
                 try { Accept(pipeName); }
-                catch (Exception error) { Console.Error.WriteLine(error); }
+                catch (Exception error) { failure = error; }
                 finally { Stop.Set(); }
             });
             accept.IsBackground = true;
@@ -74,14 +75,18 @@ public static class ToastHost
 
             while (!Stop.WaitOne(1000))
             {
-                bool expired;
-                lock (Gate) expired = (DateTime.UtcNow - lastDelivery).TotalSeconds > lifeSeconds;
-                if (expired || Version(watchedFiles) != version) Stop.Set();
+                bool changed = Version(watchedFiles) != version;
+                // Con el cerrojo: así ninguna entrega se cuela entre la decisión y el cierre.
+                lock (Gate)
+                {
+                    if (changed || (DateTime.UtcNow - lastDelivery).TotalSeconds > lifeSeconds) Stop.Set();
+                }
             }
 
             accept.Join(2000);
             for (int i = 0; i < 30 && Thread.VolatileRead(ref active) > 0; i++) Thread.Sleep(100);
             HideAll();
+            if (failure != null) throw new InvalidOperationException("the pipe failed", failure);
         }
         finally
         {
@@ -154,6 +159,8 @@ public static class ToastHost
                     // Sin el mensaje: podría incluir el texto de la notificación.
                     answer = "fail " + error.GetType().Name + " 0x" + error.HResult.ToString("X8");
                 }
+                // Sin respuesta, el lanzador lo intenta otra vez, con una escucha nueva.
+                if (answer == null) return;
                 writer.WriteLine(answer);
                 writer.Flush();
                 pipe.WaitForPipeDrain();
@@ -169,6 +176,7 @@ public static class ToastHost
         }
     }
 
+    // "ok", "fail <motivo>" o null si la escucha está terminando.
     static string Show(string id, string encoded)
     {
         var data = new JavaScriptSerializer().DeserializeObject(Uri.UnescapeDataString(encoded)) as Dictionary<string, object>;
@@ -196,6 +204,7 @@ public static class ToastHost
 
         lock (Gate)
         {
+            if (Stop.WaitOne(0)) return null;
             if (Cancelled.Remove(id)) return "fail cancelled";
             Pending[id] = toast;
             lastDelivery = DateTime.UtcNow;
