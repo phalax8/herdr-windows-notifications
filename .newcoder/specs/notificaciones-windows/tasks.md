@@ -13,8 +13,8 @@ owners: [Jose Manuel Aceituno]
     - [x] **T1.1** Crear un mod de prueba desechable, fuera de `mods/windows-toast/`, que cierre su overlay y siga en una tarea `cx.spawn(fn, { owner: null })`; comprobar que después puede llamar a `exec` y `notify`
     - [x] **T1.2** Comprobar que un proceso iniciado con `Start-Process`, oculto y sin redirecciones, sobrevive al final del `exec` que lo lanzó y no lo deja esperando
     - [ ] **T1.3** Probar el clic con la ventana de herdr-app normal, minimizada y maximizada
-    - [ ] **T1.4** Probar `herdr-app do <comando> '<json>'` con argumentos, usando `agent.focus` con `terminal`
-    - [ ] **T1.5** Comprobar que, con No molestar activo, Windows acepta la notificación sin emitir `Failed`
+    - [x] **T1.4** Probar `herdr-app do <comando> '<json>'` con argumentos, usando `agent.focus` con `terminal`
+    - [x] **T1.5** Comprobar que, con No molestar activo, Windows acepta la notificación sin emitir `Failed`
     - [x] **T1.6** Medir el retraso desde la emisión hasta que aparece la notificación con los dos procesos
     - [ ] **T1.7** Anotar los resultados en `AGENTS.md` y retirar el mod de prueba
     - [x] **T1.8** Si falla la prueba 1 o la 2, parar y acordar con la persona la alternativa de D1 o D4, y actualizar el diseño antes de seguir

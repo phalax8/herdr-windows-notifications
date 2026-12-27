@@ -31,8 +31,10 @@ Comprobado en T1:
 - Desde el `exec` hasta que Windows acepta la notificación pasan entre 0,7 y 1 s. Cada proceso de escucha ocupa unos 90 MB.
 - Una sola escucha atiende varias notificaciones por una canalización con nombre: 20 pendientes ocupan 86 MB en total. Con tres lanzadores a la vez, el mutex deja una sola. La respuesta tarda 1,5 s en frío y 0,6 s en caliente, con los 500 ms de margen para `Failed` incluidos.
 - La escucha necesita `powershell.exe -MTA`. En STA, `Show` desde otro subproceso falla con `RPC_E_WRONG_THREAD` (0x8001010E).
-
-Sin comprobar: qué ocurre al pulsar la notificación cuando el proceso de escucha ya ha terminado, el clic con la ventana minimizada y el modo No molestar.
+- Con No molestar activo, Windows acepta la notificación sin emitir `Failed` y envía `Dismissed: TimedOut` al instante. Queda en el Centro de notificaciones.
+- El evento `Activated` del objeto no llega si se pulsa la notificación en el Centro de notificaciones, aunque el proceso siga vivo. Un activador COM sí lo recibe: `CustomActivator` en `HKCU\Software\Classes\AppUserModelId\<id propio>`, más la clase registrada en el proceso con `RegisterTypeForComClients`. No hace falta `LocalServer32` ni administrador, y la clave puede borrarse al terminar.
+- Con el activador COM, un mismo clic llega dos veces: a `Activate` y al evento `Activated`. Solo hay que atender el primero.
+- Desde `Activate`, con la ventana minimizada, `ShowWindow(SW_RESTORE)` y `SetForegroundWindow` la traen al frente, y `herdr-app do agent.focus '{"terminal":"<id>"}'` abre el terminal. Si el terminal no existe, termina con código 1 y un error en JSON.
 
 ## Publicación
 
