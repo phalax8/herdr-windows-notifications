@@ -1,0 +1,3 @@
+# Los escribe herdr-app al comprobar el mod
+mods/*/gpui-kit.d.ts
+mods/*/jsconfig.json

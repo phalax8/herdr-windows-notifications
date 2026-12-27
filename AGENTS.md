@@ -43,6 +43,8 @@ El mod se publica en herdr.dev/mods con el topic `herdr-mod` en el repositorio d
 ## Comprobaciones
 
 - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/toast.tests.ps1` tras cambiar `toast.ps1` o `ToastHost.cs`. Muestra tres notificaciones reales.
+- `node --test tests/payload.test.mjs` tras cambiar `payload.js`.
+- `tests/manual.md` explica cómo probar el mod en herdr-app. `tests/fake-agent.mjs` simula un agente que termina o que necesita a la persona.
 - Los `.ps1` solo llevan ASCII.
 - `herdr-app check mods/windows-toast` tras cada cambio. No prueba los estados asíncronos: pruébalo también en la aplicación.
 

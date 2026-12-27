@@ -36,3 +36,43 @@ Send-Toast '"comillas" <b>&amp;</b> $(calc)' "acento grave `` y 🚀`notra líne
 ```
 
 Los códigos 1 (carga no válida) y 2 (la escucha no contesta) los cubren las pruebas automáticas.
+
+## En herdr-app
+
+Instala el mod y activa una copia de tu layout. En Git Bash, desde la raíz del repositorio:
+
+```bash
+H=~/.config/herdr-app
+mkdir -p "$H/mods/windows-toast"
+cp mods/windows-toast/{main.js,payload.js,mod.json,toast.ps1,ToastHost.cs} "$H/mods/windows-toast/"
+herdr-app do layout.clone '{"name":"main","as":"main-windows-toast"}'
+```
+
+Añade a la raíz de `~/.config/herdr-app/layouts/main-windows-toast.json` la clave y el bloque, sin quitar otros bloques de `floating`:
+
+```json
+"toast": "windows-toast",
+"floating": [
+  { "id": "windows-toast", "content": { "mod": "windows-toast" }, "edge": "bottom", "align": "end" }
+]
+```
+
+Actívalo con `herdr-app do layout.switch --name main-windows-toast`.
+
+Para simular un agente en una pestaña en segundo plano, con `RUTA` igual a la raíz del repositorio (`C:/...`) y `ESTADO` a `blocked` o `done`:
+
+```bash
+herdr-app do tab.new '{"name":"fake-agent","argv":["node","RUTA/tests/fake-agent.mjs","ESTADO"],"focus":false}'
+```
+
+| Caso | Pasos | Resultado esperado | Criterios |
+|---|---|---|---|
+| Un agente te necesita | Simula un agente con `blocked` | Windows muestra «fake-agent needs you» | R1.1 |
+| Un agente ha terminado | Simula un agente con `done` | Windows muestra «fake-agent finished» | R1.2 |
+| Otro mod | Un mod que llame a `notify({ title, body })` | Windows muestra su título y su texto | R1.3 |
+| Con la clave y el bloque | Cualquiera de los anteriores | Herdr no dibuja nada | R2.1, R4.1 |
+| Con la clave, sin el bloque | Quita el bloque de `floating` y repite | Windows la muestra. Herdr dibuja un recuadro vacío cerca de un segundo | R2.1 |
+| Sin la clave | Vuelve a tu layout y repite | Solo aparece el aviso de Herdr | R2.2 |
+| Sonidos | Un agente que termina, con los sonidos de Herdr activos | Solo suena el de Herdr | R7.2 |
+
+Al terminar, vuelve a tu layout y borra la copia y la carpeta del mod.

@@ -31,19 +31,19 @@ owners: [Jose Manuel Aceituno]
     - [x] **T2.9** Devolver los códigos 0, 1 y 2, y escribir el motivo en `stderr` sin título ni texto
     - [x] **T2.10** Garantizar una sola escucha con un mutex, también si dos lanzadores la inician a la vez, y limitar provisionalmente su vida
     - [x] **T2.11** Crear `tests/manual.md` con los casos desde la terminal: comillas, `<`, `>`, `&`, `$`, acentos graves, saltos de línea, emojis, ausencia de sonido y cada código de salida
-- [ ] **T3** Conectar el mod con el lanzador para entregar las notificaciones de herdr-app de principio a fin · _R1.1, R1.2, R1.3, R2.1, R2.2, R6.1, R7.2_ · depende de: T2
-    - [ ] **T3.1** Crear `mods/windows-toast/mod.json` con `{ "place": "none" }` y los campos que exige la guía
-    - [ ] **T3.2** Crear `mods/windows-toast/payload.js`, sin importar `herdr`, con `buildPayload` y `encodePayload` para título y texto
-    - [ ] **T3.3** Sanear los controles no válidos en XML 1.0, los sustitutos sueltos y `U+FFFE`/`U+FFFF`, conservando saltos de línea, tabuladores y emojis
-    - [ ] **T3.4** Recortar el título a 150 caracteres y el texto a 900 con `…`, sin partir emojis
-    - [ ] **T3.5** Codificar con `encodeURIComponent` y escapar también la comilla simple, que esa función deja sin codificar
-    - [ ] **T3.6** Lanzar un error si no queda contenido o si la carga codificada supera 24 000 caracteres
-    - [ ] **T3.7** Crear `mods/windows-toast/main.js`: la copia de aviso deja `props()` en la cola y se cierra; la copia fija ejecuta el lanzador con `timeout: 20000`; sin copia fija, la de aviso hace la entrega
-    - [ ] **T3.8** Evitar todo efecto secundario con `checking()`, y no llamar a `playSound` ni cambiar `settings.json`
-    - [ ] **T3.9** Registrar los fallos con `console.log`, sin título ni texto; la recuperación llega en la tarea 5
-    - [ ] **T3.10** Escribir `tests/payload.test.mjs` para saneado, recorte, codificación, contenido vacío y carga excesiva
-    - [ ] **T3.11** Pasar `node --test tests/payload.test.mjs` y `herdr-app check mods/windows-toast`
-    - [ ] **T3.12** Añadir a `tests/manual.md` y ejecutar los casos de agente que necesita a la persona, agente terminado, `notify()` de otro mod, y layout con la clave `toast` y sin ella, con el bloque flotante y sin él
+- [x] **T3** Conectar el mod con el lanzador para entregar las notificaciones de herdr-app de principio a fin · _R1.1, R1.2, R1.3, R2.1, R2.2, R6.1, R7.2_ · depende de: T2
+    - [x] **T3.1** Crear `mods/windows-toast/mod.json` con `{ "place": "none" }` y los campos que exige la guía
+    - [x] **T3.2** Crear `mods/windows-toast/payload.js`, sin importar `herdr`, con `buildPayload` y `encodePayload` para título y texto
+    - [x] **T3.3** Sanear los controles no válidos en XML 1.0, los sustitutos sueltos y `U+FFFE`/`U+FFFF`, conservando saltos de línea, tabuladores y emojis
+    - [x] **T3.4** Recortar el título a 150 caracteres y el texto a 900 con `…`, sin partir emojis
+    - [x] **T3.5** Codificar con `encodeURIComponent` y escapar también la comilla simple, que esa función deja sin codificar
+    - [x] **T3.6** Lanzar un error si no queda contenido o si la carga codificada supera 24 000 caracteres
+    - [x] **T3.7** Crear `mods/windows-toast/main.js`: la copia de aviso deja `props()` en la cola y se cierra; la copia fija ejecuta el lanzador con `timeout: 20000`; sin copia fija, la de aviso hace la entrega
+    - [x] **T3.8** Evitar todo efecto secundario con `checking()`, y no llamar a `playSound` ni cambiar `settings.json`
+    - [x] **T3.9** Registrar los fallos con `console.log`, sin título ni texto; la recuperación llega en la tarea 5
+    - [x] **T3.10** Escribir `tests/payload.test.mjs` para saneado, recorte, codificación, contenido vacío y carga excesiva
+    - [x] **T3.11** Pasar `node --test tests/payload.test.mjs` y `herdr-app check mods/windows-toast`
+    - [x] **T3.12** Añadir a `tests/manual.md` y ejecutar los casos de agente que necesita a la persona, agente terminado, `notify()` de otro mod, y layout con la clave `toast` y sin ella, con el bloque flotante y sin él
 - [ ] **T4** Reproducir el aviso interno dentro del mod · _R4.2_ · depende de: T3
     - [ ] **T4.1** Crear `mods/windows-toast/internal-toast.js` a partir del mod de serie `mods/toast/`, indicando la versión de herdr-app de la que procede
     - [ ] **T4.2** Conservar título, texto, nivel, icono, acción, `timeout` y `fitHeight`, además del caso `needs login` con su botón de copiar
