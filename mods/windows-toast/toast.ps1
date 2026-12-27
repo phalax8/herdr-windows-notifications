@@ -5,8 +5,8 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('launch', 'listen')][string]$Mode,
     [string]$Payload = '',
-    [int]$LifeSeconds = 600,
-    # Only the tests change it.
+    # Only the tests change these: how long a notification can be clicked, and herdr-app itself.
+    [int]$LifeSeconds = 1800,
     [string]$Herdr = "$env:LOCALAPPDATA\Programs\herdr-app\herdr-app.exe"
 )
 $ErrorActionPreference = 'Stop'

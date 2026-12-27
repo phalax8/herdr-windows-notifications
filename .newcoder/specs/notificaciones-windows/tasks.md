@@ -78,9 +78,9 @@ Decisión del 2026-12-27: herdr-app incluirá en su próxima versión la entrega
     - [x] **T7.7** Probar el escapado con argumentos que contengan comillas, barras invertidas y espacios
     - [ ] **T7.8** Añadir a `tests/manual.md` y ejecutar: clic que abre el agente emisor, clic sin acción, acción que falla, descarte sin clic, y ventana normal, minimizada y maximizada
 - [ ] **T8** Controlar la vida del proceso de escucha y la caducidad de la notificación · _R5.1, R5.6_ · depende de: T7
-    - [ ] **T8.1** Sustituir el límite provisional por 30 minutos por notificación, con su `ExpirationTime`, y terminar la escucha cuando no quede ninguna pendiente
-    - [ ] **T8.2** Seguir esperando tras `Dismissed: TimedOut`, para atender el clic desde el Centro de notificaciones
-    - [ ] **T8.3** Retirar cada notificación al vencer su plazo, y todas al cerrarse herdr-app
+    - [x] **T8.1** Sustituir el límite provisional por 30 minutos por notificación, con su `ExpirationTime`, y terminar la escucha cuando no quede ninguna pendiente
+    - [x] **T8.2** Seguir esperando tras `Dismissed: TimedOut`, para atender el clic desde el Centro de notificaciones
+    - [x] **T8.3** Retirar cada notificación al vencer su plazo, y todas al cerrarse herdr-app
     - [ ] **T8.4** Añadir a `tests/manual.md` y ejecutar: clic desde el Centro de notificaciones, cierre de herdr-app y vencimiento con un plazo acortado solo para la prueba
     - [ ] **T8.5** Comprobar que no quedan procesos `powershell.exe` tras hacer clic, descartar, cerrar herdr-app o vencer el plazo
 - [ ] **T9** Validar el conjunto en la aplicación con el guion manual completo · _R1.1, R1.2, R1.3, R4.1, R4.3, R4.4, R6.1, R6.2, R6.3, R7.1, R7.2_ · depende de: T8

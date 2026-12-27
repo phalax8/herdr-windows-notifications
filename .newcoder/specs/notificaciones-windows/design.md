@@ -95,7 +95,7 @@ sequenceDiagram
 
 - La escucha pasa primero la ventana al frente y después ejecuta la acción de esa notificación. Un fallo de la acción no afecta al foco.
 - Solo el activador COM ejecuta acciones. El evento `Activated` del objeto puede llegar además con el mismo clic, y se ignora para no repetir la acción. `Dismissed` nunca ejecuta nada.
-- Cada notificación caduca a los 30 minutos. La escucha termina cuando no le queda ninguna pendiente.
+- Cada notificación caduca a los 30 minutos. La escucha termina cinco segundos después de quedarse sin ninguna pendiente.
 
 ## Componentes
 
@@ -230,7 +230,8 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 | `Dismissed: UserCanceled` o `ApplicationHidden` | Deja de estar pendiente, sin acción |
 | `Dismissed: TimedOut` | Sigue esperando: puede estar en el Centro de notificaciones |
 | `Failed` antes de señalar | Señal `fail` |
-| Fin de herdr-app | Retira todas las notificaciones y termina |
+| Ya no figura en el Centro de notificaciones | Deja de estar pendiente. Se comprueba cada segundo con `History`, por si Windows no avisa al quitarla de allí |
+| Fin de herdr-app o cambio en los ficheros del mod | Retira todas las notificaciones y termina |
 | 30 minutos | Retira esa notificación |
 
 **De la escucha a herdr-app**

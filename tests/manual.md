@@ -117,4 +117,18 @@ Las pruebas automáticas cubren la acción, con sus argumentos y sin ella. Aquí
 | Acción que falla | Cierra la pestaña del agente antes de pulsar | Herdr pasa al frente y no ocurre nada más | R5.5 |
 | Descartar | Cierra la notificación con la X | No ocurre nada | R5.6 |
 
+### Vida de la escucha
+
+Las pruebas automáticas cubren el clic, la retirada del Centro de notificaciones, el vencimiento con un plazo corto y el cierre de una herdr-app simulada. Con la aplicación real, mira después de cada caso si queda alguna escucha:
+
+```powershell
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -match 'toast\.ps1.* -Mode listen'
+```
+
+| Caso | Pasos | Resultado esperado | Criterios |
+|---|---|---|---|
+| Clic o descarte | Pulsa o cierra la única notificación pendiente | La escucha termina en menos de 10 s | R5.1, R5.6 |
+| Sigue pendiente | Deja una notificación en el Centro de notificaciones | La escucha sigue | R5.1 |
+| Cierre de herdr-app | Cierra Herdr con una notificación pendiente | La notificación desaparece y la escucha termina | R5.6 |
+
 Al terminar, vuelve a tu layout y borra la copia y la carpeta del mod.

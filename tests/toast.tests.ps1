@@ -45,10 +45,14 @@ $fakeHerdr = "$work\fake-herdr.exe"
 Add-Type -OutputType ConsoleApplication -OutputAssembly $fakeHerdr -TypeDefinition @'
 using System; using System.IO; using System.Text;
 static class P { static int Main(string[] a) {
+  if (a[0] == "wait") { System.Threading.Thread.Sleep(120000); return 0; }
   File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.NewGuid() + ".log"), string.Join("\n", a), new UTF8Encoding(false));
   return a.Length > 1 && a[1] == "fails" ? 1 : 0; } }
 '@
 function Get-Calls { @(Get-ChildItem "$work\*.log" | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) }
+# The listener lives only while "herdr-app" runs.
+$app = Start-Process $fakeHerdr -ArgumentList 'wait' -WindowStyle Hidden -PassThru
+function Wait-End($Process, [int]$Seconds) { [void]$Process.WaitForExit($Seconds * 1000); $Process.HasExited -and -not (Test-Path $key) }
 $mutex = New-Object Threading.Mutex($false, "Local\$pipeName")
 if (-not $mutex.WaitOne(0)) { 'A listener is running: wait for it to end and try again.'; exit 3 }
 
@@ -72,6 +76,8 @@ $launches | ForEach-Object { [void]$_.WaitForExit(20000) }
 $codes = ($launches | ForEach-Object ExitCode) -join ','
 Check 'exit code 0 for three notifications at once' ($codes -eq '0,0,0') "got $codes"
 $shown = Get-Shown
+$left = ($shown[0].ExpirationTime - [DateTimeOffset]::Now).TotalSeconds
+Check 'Windows knows when each notification expires' ($left -gt 5 -and $left -le 20) "got $left"
 Check 'every notification is shown once' ($shown.Count -eq 3) "got $($shown.Count)"
 $main = $shown | Where-Object { (Get-Texts $_)[0] -eq $title }
 Check 'notificaciones-windows:R1.4 title and body are shown' ($main -and (Get-Texts $main)[1] -ceq $body)
@@ -109,11 +115,29 @@ Check 'the app id exists while listening' (Test-Path $key)
 [void]$listener.WaitForExit(35000)
 Check 'the listener ends by itself' ($listener.HasExited -and $listener.ExitCode -eq 0)
 Check 'the app id is removed at the end' (-not (Test-Path $key))
+Check 'expired notifications are gone' (@(Get-Shown).Count -eq 0)
+
+# One clicked, the other cleared from the notification center: nothing is left to wait for.
+$listener = Start-Listener 60
+$codes = "$(Send (Encode @{ v = 1; title = 'T8 clicked' })),$(Send (Encode @{ v = 1; title = 'T8 removed' }))"
+Start-Sleep -Seconds 9 # until both leave the screen
+$byTitle = @{}; Get-Shown | ForEach-Object { $byTitle[(Get-Texts $_)[0]] = $_ }
+Check 'notificaciones-windows:R5.1 notifications wait in the notification center' ($codes -eq '0,0' -and $byTitle.Count -eq 2 -and -not $listener.HasExited)
+Send-Click $byTitle['T8 clicked']
+Start-Sleep -Seconds 7
+Check 'the listener stays while one is pending' (-not $listener.HasExited)
+[Windows.UI.Notifications.ToastNotificationManager]::History.Clear($appId)
+Check 'the listener ends when none is pending' (Wait-End $listener 10)
 
 $listener = Start-Listener 60
+$code = Send (Encode @{ v = 1; title = 'T8 files' })
 (Get-Item $script).LastWriteTime = Get-Date
-[void]$listener.WaitForExit(6000)
-Check 'the listener ends when the mod files change' ($listener.HasExited -and -not (Test-Path $key))
+Check 'the listener ends when the mod files change' ($code -eq 0 -and (Wait-End $listener 5) -and @(Get-Shown).Count -eq 0)
+
+$listener = Start-Listener 60
+$code = Send (Encode @{ v = 1; title = 'T8 closing' })
+$app.Kill()
+Check 'notificaciones-windows:R5.6 closing herdr-app takes everything down' ($code -eq 0 -and (Wait-End $listener 5) -and @(Get-Shown).Count -eq 0)
 Remove-Item $work -Recurse -Force
 if ($script:failures) { "$script:failures failed"; exit 1 }
 'all passed'

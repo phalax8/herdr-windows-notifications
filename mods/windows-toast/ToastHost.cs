@@ -43,6 +43,8 @@ public static class ToastHost
         public ToastNotification Toast;
         public string Command;
         public string Arguments;
+        public DateTime Expires;
+        public DateTime? Hidden; // Cuándo dejó la pantalla para quedarse en el Centro de notificaciones.
     }
 
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -64,20 +66,28 @@ public static class ToastHost
     static readonly ManualResetEvent Stop = new ManualResetEvent(false);
     static ToastNotifier notifier;
     static string herdr;
-    static DateTime lastDelivery;
+    static string app;
+    // Margen sin nada pendiente antes de terminar: deja acabar la acción de un clic
+    // y aprovecha el proceso si llega otra notificación enseguida.
+    const int IdleSeconds = 5;
+    static DateTime lastActivity;
+    static int life;
     static int active;
 
-    // Atiende la canalización hasta que pasa lifeSeconds sin entregas o cambia un fichero del mod.
+    // Atiende la canalización mientras haya notificaciones pendientes. También termina, y las
+    // retira, si se cierra herdr-app o cambia un fichero del mod.
     public static void Run(string appId, string pipeName, string[] watchedFiles, string herdrPath, int lifeSeconds)
     {
         herdr = herdrPath;
+        life = lifeSeconds;
         var com = new RegistrationServices();
         int cookie = com.RegisterTypeForComClients(
             typeof(ToastActivator), RegistrationClassContext.LocalServer, RegistrationConnectionType.MultipleUse);
         try
         {
+            app = appId;
             notifier = ToastNotificationManager.CreateToastNotifier(appId);
-            lastDelivery = DateTime.UtcNow;
+            lastActivity = DateTime.UtcNow;
             string version = Version(watchedFiles);
             Exception failure = null;
             var accept = new Thread(delegate()
@@ -92,11 +102,15 @@ public static class ToastHost
 
             while (!Stop.WaitOne(1000))
             {
-                bool changed = Version(watchedFiles) != version;
+                bool ended = Version(watchedFiles) != version || !HerdrRuns();
+                HashSet<string> listed = Listed();
                 // Con el cerrojo: así ninguna entrega se cuela entre la decisión y el cierre.
                 lock (Gate)
                 {
-                    if (changed || (DateTime.UtcNow - lastDelivery).TotalSeconds > lifeSeconds) Stop.Set();
+                    Prune(listed);
+                    bool idle = Pending.Count == 0 && Thread.VolatileRead(ref active) == 0
+                        && (DateTime.UtcNow - lastActivity).TotalSeconds > IdleSeconds;
+                    if (ended || idle) Stop.Set();
                 }
             }
 
@@ -119,6 +133,7 @@ public static class ToastHost
         {
             if (id == null || !Pending.TryGetValue(id, out entry)) return;
             Pending.Remove(id);
+            lastActivity = DateTime.UtcNow;
         }
         // Primero la ventana: Windows solo deja traerla al frente mientras atiende el clic,
         // y así un fallo de la acción no lo impide.
@@ -281,6 +296,10 @@ public static class ToastHost
         if (setting != null) return "fail notifications are " + setting;
 
         var toast = new ToastNotification(Document(id, title, body));
+        toast.Tag = id;
+        DateTime expires = DateTime.UtcNow.AddSeconds(life);
+        // Si este proceso muere antes de tiempo, Windows la retira igualmente.
+        toast.ExpirationTime = new DateTimeOffset(expires);
         var failed = new ManualResetEvent(false);
         int failure = 0;
         toast.Failed += delegate(ToastNotification sender, ToastFailedEventArgs e)
@@ -291,15 +310,21 @@ public static class ToastHost
         toast.Dismissed += delegate(ToastNotification sender, ToastDismissedEventArgs e)
         {
             // TimedOut solo la quita de la pantalla: sigue en el Centro de notificaciones.
-            if (e.Reason != ToastDismissalReason.TimedOut) lock (Gate) Pending.Remove(id);
+            lock (Gate)
+            {
+                Entry entry;
+                if (!Pending.TryGetValue(id, out entry)) return;
+                if (e.Reason == ToastDismissalReason.TimedOut) entry.Hidden = DateTime.UtcNow;
+                else Pending.Remove(id);
+            }
         };
 
         lock (Gate)
         {
             if (Stop.WaitOne(0)) return null;
             if (Cancelled.Remove(id)) return "fail cancelled";
-            Pending[id] = new Entry { Toast = toast, Command = command, Arguments = Text(action, "args") };
-            lastDelivery = DateTime.UtcNow;
+            Pending[id] = new Entry { Toast = toast, Command = command, Arguments = Text(action, "args"), Expires = expires };
+            lastActivity = DateTime.UtcNow;
             notifier.Show(toast);
         }
         if (!failed.WaitOne(FailedMarginMs)) return "ok";
@@ -359,6 +384,51 @@ public static class ToastHost
             // Windows aún no conoce la aplicación: ocurre antes de la primera notificación.
             if (error.HResult == NotFound) return null;
             throw;
+        }
+    }
+
+    static bool HerdrRuns()
+    {
+        Process[] found = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(herdr));
+        foreach (Process process in found) process.Dispose();
+        return found.Length > 0;
+    }
+
+    // Las que siguen en el Centro de notificaciones, o null si Windows no lo dice.
+    static HashSet<string> Listed()
+    {
+        try
+        {
+            var tags = new HashSet<string>();
+            foreach (ToastNotification toast in ToastNotificationManager.History.GetHistory(app)) tags.Add(toast.Tag);
+            return tags;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    // Olvida las que ya no se pueden pulsar: vencidas, o quitadas del Centro de
+    // notificaciones, que no siempre avisa. Se llama con el cerrojo.
+    static void Prune(HashSet<string> listed)
+    {
+        DateTime now = DateTime.UtcNow;
+        foreach (var pair in new List<KeyValuePair<string, Entry>>(Pending))
+        {
+            Entry entry = pair.Value;
+            if (now >= entry.Expires)
+            {
+                try { notifier.Hide(entry.Toast); }
+                catch (Exception) { /* Windows ya la ha quitado. */ }
+                Pending.Remove(pair.Key);
+            }
+            // Dos segundos de margen: tarda un poco en pasar de la pantalla al Centro.
+            else if (listed != null && entry.Hidden.HasValue && (now - entry.Hidden.Value).TotalSeconds > 2
+                && !listed.Contains(pair.Key))
+            {
+                Pending.Remove(pair.Key);
+            }
         }
     }
 
