@@ -4,6 +4,10 @@
 
 Mod para herdr-app (la aplicación de escritorio, no la CLI `herdr`) que muestra sus notificaciones como notificaciones nativas de Windows. El mod se llama `windows-toast` y vive en `mods/windows-toast/`.
 
+## Alcance
+
+herdr-app tendrá en su próxima versión un ajuste propio, `"notifications": "system"` (Settings › Alerts), que muestra las notificaciones en Windows. Está en su `master` desde el 2026-12-11 y no en la 0.1.21. Con él activo, herdr-app no abre el mod de avisos. Por eso aquí solo se termina una versión mínima (T4, T5, T7 y T8), que no se publica en la galería.
+
 ## herdr-app
 
 - La guía y los tipos están en `~/.config/herdr-app/`: `AGENTS.md`, `herdr.d.ts` y `gpui-kit.d.ts`. El aviso interno es el mod de serie `mods/toast/`.

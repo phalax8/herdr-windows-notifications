@@ -44,7 +44,7 @@ Instala el mod y activa una copia de tu layout. En Git Bash, desde la raíz del 
 ```bash
 H=~/.config/herdr-app
 mkdir -p "$H/mods/windows-toast"
-cp mods/windows-toast/{main.js,payload.js,mod.json,toast.ps1,ToastHost.cs} "$H/mods/windows-toast/"
+cp mods/windows-toast/{*.js,mod.json,toast.ps1,ToastHost.cs,LICENSE-APACHE} "$H/mods/windows-toast/"
 herdr-app do layout.clone '{"name":"main","as":"main-windows-toast"}'
 ```
 
@@ -74,5 +74,16 @@ herdr-app do tab.new '{"name":"fake-agent","argv":["node","RUTA/tests/fake-agent
 | Con la clave, sin el bloque | Quita el bloque de `floating` y repite | Windows la muestra. Herdr dibuja un recuadro vacío cerca de un segundo | R2.1 |
 | Sin la clave | Vuelve a tu layout y repite | Solo aparece el aviso de Herdr | R2.2 |
 | Sonidos | Un agente que termina, con los sonidos de Herdr activos | Solo suena el de Herdr | R7.2 |
+
+### Aviso interno
+
+Para forzarlo, cambia solo en la copia instalada de `main.js` `=== "windows"` por `=== "forzado"`, y compara con tu layout de siempre. herdr-app solo deja crecer en altura al mod `toast` de serie, así que el nuestro recorta los textos largos a una línea.
+
+| Caso | Resultado esperado | Criterios |
+|---|---|---|
+| Con icono, y con nivel `error` sin icono | Mismo aspecto: icono, o punto del color del nivel | R4.2 |
+| Con acción | Al pulsarlo se ejecuta y el aviso se cierra | R4.2 |
+| Con `timeout: 3000` | Se cierra solo a los tres segundos | R4.2 |
+| `body: "vps needs login; run hc machine login vps"` | Muestra el comando con el botón «Copy», que lo copia sin cerrar el aviso | R4.2 |
 
 Al terminar, vuelve a tu layout y borra la copia y la carpeta del mod.

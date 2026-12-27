@@ -103,7 +103,7 @@ sequenceDiagram
 |---|---|---|
 | Vista del mod | Distinguir la copia fija de la de aviso, mantener la cola, cerrar el overlay, lanzar la entrega y recuperar los fallos. Con `checking()` no ejecuta nada. | `mods/windows-toast/main.js` |
 | Preparación de datos | Funciones puras: sanear y recortar textos, normalizar nivel y duración, validar el icono, codificar la carga y calcular la firma. No importa `herdr`. | `mods/windows-toast/payload.js` |
-| Aviso interno | Reproducir el aspecto y el clic del mod de serie `toast`, incluidos `fitHeight` y el caso `needs login` con su botón de copiar. | `mods/windows-toast/internal-toast.js` |
+| Aviso interno | Reproducir el aspecto y el clic del mod de serie `toast`, incluido el caso `needs login` con su botón de copiar. | `mods/windows-toast/internal-toast.js` |
 | Lanzador | Entregar la carga a la escucha, iniciarla si no existe y devolver el resultado como código de salida. | `mods/windows-toast/toast.ps1`, modo `launch` |
 | Proceso de escucha | Compilar el código C#, garantizar que solo hay uno, atender la canalización y terminar cuando no quedan notificaciones. | `mods/windows-toast/toast.ps1`, modo `listen` |
 | Notificación nativa | Crear el XML con DOM, mostrarlo, recibir eventos, pasar la ventana al frente y ejecutar la acción. | `mods/windows-toast/ToastHost.cs` |

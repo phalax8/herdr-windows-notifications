@@ -9,6 +9,8 @@ owners: [Jose Manuel Aceituno]
 
 # Tareas: notificaciones-windows
 
+Decisión del 2026-12-27: herdr-app incluirá en su próxima versión la entrega por el sistema, también en Windows. Se termina solo una versión mínima para usarla mientras tanto: T4, T5, T7 y T8. T6, T9 y T10 quedan aplazadas.
+
 - [x] **T1** Comprobar los cinco supuestos técnicos pendientes y fijar las alternativas de D1 y D4 · _R4.4, R5.1, R5.2_
     - [x] **T1.1** Crear un mod de prueba desechable, fuera de `mods/windows-toast/`, que cierre su overlay y siga en una tarea `cx.spawn(fn, { owner: null })`; comprobar que después puede llamar a `exec` y `notify`
     - [x] **T1.2** Comprobar que un proceso iniciado con `Start-Process`, oculto y sin redirecciones, sobrevive al final del `exec` que lo lanzó y no lo deja esperando
@@ -44,12 +46,12 @@ owners: [Jose Manuel Aceituno]
     - [x] **T3.10** Escribir `tests/payload.test.mjs` para saneado, recorte, codificación, contenido vacío y carga excesiva
     - [x] **T3.11** Pasar `node --test tests/payload.test.mjs` y `herdr-app check mods/windows-toast`
     - [x] **T3.12** Añadir a `tests/manual.md` y ejecutar los casos de agente que necesita a la persona, agente terminado, `notify()` de otro mod, y layout con la clave `toast` y sin ella, con el bloque flotante y sin él
-- [ ] **T4** Reproducir el aviso interno dentro del mod · _R4.2_ · depende de: T3
-    - [ ] **T4.1** Crear `mods/windows-toast/internal-toast.js` a partir del mod de serie `mods/toast/`, indicando la versión de herdr-app de la que procede
-    - [ ] **T4.2** Conservar título, texto, nivel, icono, acción, `timeout` y `fitHeight`, además del caso `needs login` con su botón de copiar
-    - [ ] **T4.3** Dibujarlo desde `main.js` cuando `platform` no sea `windows`
-    - [ ] **T4.4** Pasar `herdr-app check mods/windows-toast`
-    - [ ] **T4.5** Añadir a `tests/manual.md` la comparación con el aviso de serie: aspecto, clic, caducidad y `needs login`, con una forma temporal de forzar esta vía que no quede en el código
+- [x] **T4** Reproducir el aviso interno dentro del mod · _R4.2_ · depende de: T3
+    - [x] **T4.1** Crear `mods/windows-toast/internal-toast.js` a partir del mod de serie `mods/toast/`, indicando la versión de herdr-app de la que procede
+    - [x] **T4.2** Conservar título, texto, nivel, icono, acción, `timeout` y `fitHeight`, además del caso `needs login` con su botón de copiar
+    - [x] **T4.3** Dibujarlo desde `main.js` cuando `platform` no sea `windows`
+    - [x] **T4.4** Pasar `herdr-app check mods/windows-toast`
+    - [x] **T4.5** Añadir a `tests/manual.md` la comparación con el aviso de serie: aspecto, clic, caducidad y `needs login`, con una forma temporal de forzar esta vía que no quede en el código
 - [ ] **T5** Recuperar con el aviso interno las notificaciones que Windows no pueda mostrar · _R4.1, R4.2, R4.3, R6.4_ · depende de: T4
     - [ ] **T5.1** Añadir a `payload.js` las funciones `signature`, `markInternal` y `takeInternal`, con el contador `internalOnce` a nivel de módulo
     - [ ] **T5.2** Llevar a un único punto de recuperación los errores de `buildPayload`, el rechazo de `exec` y cualquier código distinto de 0
@@ -66,7 +68,7 @@ owners: [Jose Manuel Aceituno]
     - [ ] **T6.5** Añadir en `ToastHost.cs` el texto de atribución, `duration` y el icono como `appLogoOverride`, usando `SetAttribute` para los atributos
     - [ ] **T6.6** Ampliar `tests/payload.test.mjs` con cada nivel, los límites del `timeout`, los tipos de icono y los campos ausentes
     - [ ] **T6.7** Añadir a `tests/manual.md` y ejecutar los casos visuales: cada nivel, icono PNG, icono SVG, icono inexistente y notificación solo con título
-- [ ] **T7** Pasar herdr-app al frente y ejecutar la acción al hacer clic · _R5.1, R5.2, R5.3, R5.4, R5.5, R5.6_ · depende de: T6
+- [ ] **T7** Pasar herdr-app al frente y ejecutar la acción al hacer clic · _R5.1, R5.2, R5.3, R5.4, R5.5, R5.6_ · depende de: T5
     - [ ] **T7.1** Incluir `action` en la carga con `name` y `args`, y omitirla si no existe
     - [ ] **T7.2** Atender `Activate` del activador COM en `ToastHost.cs`, buscando la acción por el identificador de `launch` e ignorando el evento `Activated`: localizar la ventana de herdr-app, restaurarla si está minimizada y pasarla al frente antes de ejecutar la acción
     - [ ] **T7.3** Ejecutar `herdr-app.exe do <name> <json>` con `ProcessStartInfo`, sin shell y con las comillas escapadas según las reglas de Windows; omitir el JSON si no hay argumentos

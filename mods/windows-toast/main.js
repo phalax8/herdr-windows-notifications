@@ -6,7 +6,8 @@
 // Hacen falta las dos porque las tareas de una copia se cortan al cerrarla, y un aviso
 // que sigue abierto muestra un recuadro vacío.
 import { View, div } from "gpui-kit";
-import { appHome, checking, closeOverlay, exec, props } from "herdr";
+import { appHome, checking, closeOverlay, exec, props, window } from "herdr";
+import { internalToast } from "./internal-toast.js";
 import { buildPayload, encodePayload } from "./payload.js";
 
 // El código de módulo se comparte entre copias.
@@ -26,12 +27,18 @@ async function deliver(notification) {
   }
 }
 
+// window() es null mientras no hay ventana; el mod solo se instala en Windows.
+function onWindows() {
+  return (window()?.platform ?? "windows") === "windows";
+}
+
 export default class WindowsToast extends View {
   init(_props, cx) {
     if (checking()) return;
     const received = { ...(props() ?? {}) };
     if (received.float) this.pin(cx);
-    else this.receive(received, cx);
+    else if (onWindows()) this.receive(received, cx);
+    else this.internal = true;
   }
 
   pin(cx) {
@@ -67,6 +74,6 @@ export default class WindowsToast extends View {
   }
 
   render() {
-    return div();
+    return this.internal ? internalToast(this, props() ?? {}) : div();
   }
 }
