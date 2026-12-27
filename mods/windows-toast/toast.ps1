@@ -57,7 +57,7 @@ function Invoke-Launch {
             Exit-Launch 1 "listener failed with code $($listener.ExitCode)"
         }
         if (-not $listener -or $listener.HasExited) {
-            $arguments = "-MTA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode listen"
+            $arguments = "-MTA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode listen -Herdr `"$Herdr`""
             $listener = Start-Process "$PSHOME\powershell.exe" -ArgumentList $arguments -WindowStyle Hidden -PassThru
             [void]$listener.Handle # keeps ExitCode readable after it ends
             $limit = $startLimit
