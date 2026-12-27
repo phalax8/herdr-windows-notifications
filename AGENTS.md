@@ -39,6 +39,7 @@ Comprobado en T1:
 - La escucha necesita `powershell.exe -MTA`. En STA, `Show` desde otro subproceso falla con `RPC_E_WRONG_THREAD` (0x8001010E).
 - Con No molestar activo, Windows acepta la notificación sin emitir `Failed` y envía `Dismissed: TimedOut` al instante. Queda en el Centro de notificaciones.
 - El evento `Activated` del objeto no llega si se pulsa la notificación en el Centro de notificaciones, aunque el proceso siga vivo. Un activador COM sí lo recibe: `CustomActivator` en `HKCU\Software\Classes\AppUserModelId\<id propio>`, más la clase registrada en el proceso con `RegisterTypeForComClients`. No hace falta `LocalServer32` ni administrador, y la clave puede borrarse al terminar.
+- Al recibir `Dismissed: UserCanceled` la notificación puede seguir en el Centro de notificaciones: `History` la mostraba más de tres segundos después. Por eso el mod solo la olvida cuando falta en `History`.
 - Con el activador COM, un mismo clic llega dos veces: a `Activate` y al evento `Activated`. Solo hay que atender el primero.
 - Desde `Activate`, con la ventana minimizada, `ShowWindow(SW_RESTORE)` y `SetForegroundWindow` la traen al frente, y `herdr-app do agent.focus '{"terminal":"<id>"}'` abre el terminal. Si el terminal no existe, termina con código 1 y un error en JSON.
 

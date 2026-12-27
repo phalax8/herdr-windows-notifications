@@ -67,7 +67,7 @@ $code = Send (Encode @{ v = 1; title = 'never shown' })
 Check 'exit code 2 when the listener does not answer' ($code -eq 2) "got $code"
 $fake.Dispose(); $mutex.ReleaseMutex()
 
-$listener = Start-Listener 20
+$listener = Start-Listener 30; $started = Get-Date
 $sq = [string][char]39; $dq = [string][char]34; $tick = [string][char]96
 $emoji = [char]::ConvertFromUtf32(0x1F680); $accent = [string][char]0xF1
 $title = "T2 $dq$sq<b>&amp;</b> `$(calc) $tick$emoji$accent"
@@ -80,8 +80,8 @@ $launches | ForEach-Object { [void]$_.WaitForExit(20000) }
 $codes = ($launches | ForEach-Object ExitCode) -join ','
 Check 'exit code 0 for three notifications at once' ($codes -eq '0,0,0') "got $codes"
 $shown = Get-Shown
-$left = ($shown[0].ExpirationTime - [DateTimeOffset]::Now).TotalSeconds
-Check 'Windows knows when each notification expires' ($left -gt 5 -and $left -le 20) "got $left"
+$left = if ($shown) { ($shown[0].ExpirationTime - [DateTimeOffset]::Now).TotalSeconds } else { 0 }
+Check 'Windows knows when each notification expires' ($left -gt 5 -and $left -le 30) "got $left"
 Check 'every notification is shown once' ($shown.Count -eq 3) "got $($shown.Count)"
 $main = $shown | Where-Object { (Get-Texts $_)[0] -eq $title }
 Check 'notificaciones-windows:R1.4 title and body are shown' ($main -and (Get-Texts $main)[1] -ceq $body)
@@ -91,6 +91,10 @@ Check 'notificaciones-windows:R6.3 nothing in the text becomes markup' ($main -a
 $loud = @($shown | Where-Object { $_.Content.GetElementsByTagName('audio').Item(0).GetAttribute('silent') -ne 'true' })
 Check 'notificaciones-windows:R7.1 notifications have no sound' ($shown.Count -gt 0 -and $loud.Count -eq 0)
 
+$second = Start-Mode '-Mode listen -LifeSeconds 5'
+[void]$second.WaitForExit(10000)
+Check 'a second listener ends by itself' ($second.ExitCode -eq 0 -and -not $listener.HasExited) "got $($second.ExitCode)"
+Check 'the app id exists while listening' (Test-Path $key)
 $arguments = '{"terminal":"t7","note":"a \"b\" c:\\d\\ ' + $accent + '"}'
 $sent = @(
     @{ v = 1; title = 'T7 action'; action = @{ name = 'agent.focus'; args = $arguments } },
@@ -110,15 +114,14 @@ Send-Click $byTitle['T7 fails']; Wait-Calls 2
 Check 'a failed action and an unknown click do not stop the listener' (@(Get-Calls).Count -eq 2 -and -not $listener.HasExited)
 Check 'clicked notifications are gone' (@(Get-Shown | Where-Object { (Get-Texts $_)[0] -like 'T7*' }).Count -eq 0)
 
-$codes = @('not-json', (Encode @{ v = 2; title = 'x' }), (Encode @{ v = 1 })) | ForEach-Object { Send $_ }
+$codes = @('not-json', (Encode @{ v = 2; title = 'x' }), (Encode @{ v = 1 })) | ForEach-Object { Start-Mode "-Mode launch -Payload $_" }
+$codes | ForEach-Object { [void]$_.WaitForExit(20000) }
+$codes = @($codes | ForEach-Object ExitCode)
 Check 'exit code 1 for payloads it can not show' (($codes -join ',') -eq '1,1,1') "got $($codes -join ',')"
-$second = Start-Mode '-Mode listen -LifeSeconds 5'
-[void]$second.WaitForExit(10000)
-Check 'a second listener ends by itself' ($second.ExitCode -eq 0 -and -not $listener.HasExited) "got $($second.ExitCode)"
-Check 'the app id exists while listening' (Test-Path $key)
-[void]$listener.WaitForExit(35000)
-Check 'the listener ends by itself' ($listener.HasExited -and $listener.ExitCode -eq 0)
+[void]$listener.WaitForExit(45000)
+Check 'the listener ends by itself' ($listener.HasExited -and $listener.ExitCode -eq 0) "after $([int]((Get-Date) - $started).TotalSeconds) s"
 Check 'the app id is removed at the end' (-not (Test-Path $key))
+Start-Sleep -Milliseconds 500 # Windows takes a moment to hide them
 Check 'expired notifications are gone' (@(Get-Shown).Count -eq 0)
 
 # One clicked, the other cleared from the notification center: nothing is left to wait for.

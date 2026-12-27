@@ -127,7 +127,7 @@ Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object Com
 
 | Caso | Pasos | Resultado esperado | Criterios |
 |---|---|---|---|
-| Clic o descarte | Pulsa o cierra la única notificación pendiente | La escucha termina en menos de 15 s | R5.1, R5.6 |
+| Clic o descarte | Pulsa la única notificación pendiente, o quítala del Centro de notificaciones | La escucha termina en menos de 15 s | R5.1, R5.6 |
 | Sigue pendiente | Deja una notificación en el Centro de notificaciones | La escucha sigue | R5.1 |
 | Cierre de herdr-app | Cierra Herdr con una notificación pendiente | La notificación desaparece y la escucha termina | R5.6 |
 

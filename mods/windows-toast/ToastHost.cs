@@ -44,8 +44,8 @@ public static class ToastHost
         public string Command;
         public string Arguments;
         public DateTime Expires;
-        public DateTime? Hidden; // Cuándo dejó la pantalla para quedarse en el Centro de notificaciones.
-        public DateTime? Missing; // Desde cuándo falta en él.
+        public DateTime? Hidden; // Cuándo dejó la pantalla.
+        public DateTime? Missing; // Desde cuándo falta en el Centro de notificaciones.
     }
 
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -71,6 +71,7 @@ public static class ToastHost
     // Margen sin nada pendiente antes de terminar: deja acabar la acción de un clic
     // y aprovecha el proceso si llega otra notificación enseguida.
     const int IdleSeconds = 5;
+    static readonly int Session = Process.GetCurrentProcess().SessionId;
     const int MissingSeconds = 5;
     static DateTime lastActivity;
     static int life;
@@ -309,15 +310,14 @@ public static class ToastHost
             failure = e.ErrorCode.HResult;
             failed.Set();
         };
+        // Fuera de la pantalla puede seguir en el Centro de notificaciones, también al cerrarla
+        // con la X (UserCanceled). Prune la olvida cuando deja de figurar en él.
         toast.Dismissed += delegate(ToastNotification sender, ToastDismissedEventArgs e)
         {
-            // TimedOut solo la quita de la pantalla: sigue en el Centro de notificaciones.
             lock (Gate)
             {
                 Entry entry;
-                if (!Pending.TryGetValue(id, out entry)) return;
-                if (e.Reason == ToastDismissalReason.TimedOut) entry.Hidden = DateTime.UtcNow;
-                else Pending.Remove(id);
+                if (Pending.TryGetValue(id, out entry) && !entry.Hidden.HasValue) entry.Hidden = DateTime.UtcNow;
             }
         };
 
@@ -389,11 +389,19 @@ public static class ToastHost
         }
     }
 
+    // Solo cuenta en esta sesión de Windows: otra persona puede tener la suya abierta.
     static bool HerdrRuns()
     {
-        Process[] found = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(herdr));
-        foreach (Process process in found) process.Dispose();
-        return found.Length > 0;
+        bool runs = false;
+        foreach (Process process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(herdr)))
+        {
+            using (process)
+            {
+                try { runs |= process.SessionId == Session; }
+                catch (InvalidOperationException) { /* Acaba de terminar. */ }
+            }
+        }
+        return runs;
     }
 
     // Las que siguen en el Centro de notificaciones, o null si Windows no lo dice.

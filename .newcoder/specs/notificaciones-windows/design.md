@@ -227,10 +227,9 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 | Evento | Respuesta |
 |---|---|
 | `Activate` del activador COM | Ventana al frente, acción si existe y deja de estar pendiente |
-| `Dismissed: UserCanceled` o `ApplicationHidden` | Deja de estar pendiente, sin acción |
-| `Dismissed: TimedOut` | Sigue esperando: puede estar en el Centro de notificaciones |
+| `Dismissed`, con cualquier motivo | Sigue esperando, sin acción: puede estar en el Centro de notificaciones, también si se cerró con la X |
 | `Failed` antes de señalar | Señal `fail` |
-| Ya no figura en el Centro de notificaciones | Deja de estar pendiente. Se comprueba cada segundo con `History`, por si Windows no avisa al quitarla de allí |
+| Falta cinco segundos en el Centro de notificaciones | Deja de estar pendiente. Se comprueba cada segundo con `History` |
 | Fin de herdr-app o cambio en los ficheros del mod | Retira todas las notificaciones y termina |
 | 30 minutos | Retira esa notificación |
 
