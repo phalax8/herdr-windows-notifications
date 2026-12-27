@@ -86,4 +86,15 @@ Para forzarlo, cambia solo en la copia instalada de `main.js` `=== "windows"` po
 | Con `timeout: 3000` | Se cierra solo a los tres segundos | R4.2 |
 | `body: "vps needs login; run hc machine login vps"` | Muestra el comando con el botón «Copy», que lo copia sin cerrar el aviso | R4.2 |
 
+### Fallos provocados
+
+Con la clave y el bloque activos. Después de tocar la copia instalada, espera tres segundos a que herdr-app la recargue. En todos los casos, cada notificación debe verse una sola vez en Herdr, con sus datos originales y sin repetirse.
+
+| Caso | Pasos | Criterios |
+|---|---|---|
+| Script ausente | Borra `toast.ps1` de la copia instalada y envía dos notificaciones idénticas y una con todos los campos | R4.2, R4.3 |
+| Error de compilación | Añade texto al final de `ToastHost.cs` en la copia instalada | R4.2, R4.3 |
+| Texto que Windows no admite | `notify({ title: "\u0001" })` | R6.4 |
+| Notificaciones desactivadas | Desactiva «Herdr» en Configuración > Sistema > Notificaciones | R4.2 |
+
 Al terminar, vuelve a tu layout y borra la copia y la carpeta del mod.

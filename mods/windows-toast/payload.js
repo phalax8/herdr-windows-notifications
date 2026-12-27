@@ -41,3 +41,36 @@ export function encodePayload(payload) {
   if (encoded.length > PAYLOAD_LIMIT) throw new Error("payload too long");
   return encoded;
 }
+
+// Notificaciones que deben verse en Herdr porque Windows no pudo: firma → cuándo se marcaron.
+const internalOnce = new Map();
+// Una marca sin usar no debe desviar una notificación igual que llegue más tarde.
+const MARK_LIFE_MS = 5000;
+
+function sorted(value) {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]));
+}
+
+/** Igual antes y después de pasar por notify(), que puede reordenar o completar los datos. */
+export function signature({ title, body, level, icon, action, timeout }) {
+  const { name, args } = action ?? {};
+  return JSON.stringify([title || "", body || "", level || "info", icon || "", name || "", sorted(args ?? {}), timeout ?? null]);
+}
+
+/** Apunta que la próxima notificación como `props` va al aviso interno. */
+export function markInternal(props, now = Date.now()) {
+  const key = signature(props);
+  internalOnce.set(key, [...(internalOnce.get(key) ?? []), now]);
+}
+
+/** Dice si `props` estaba marcada, y gasta una marca. */
+export function takeInternal(props, now = Date.now()) {
+  const key = signature(props);
+  const marks = (internalOnce.get(key) ?? []).filter((time) => now - time < MARK_LIFE_MS);
+  const marked = marks.shift() !== undefined;
+  if (marks.length) internalOnce.set(key, marks);
+  else internalOnce.delete(key);
+  return marked;
+}

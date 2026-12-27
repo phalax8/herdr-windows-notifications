@@ -52,14 +52,14 @@ Decisión del 2026-12-27: herdr-app incluirá en su próxima versión la entrega
     - [x] **T4.3** Dibujarlo desde `main.js` cuando `platform` no sea `windows`
     - [x] **T4.4** Pasar `herdr-app check mods/windows-toast`
     - [x] **T4.5** Añadir a `tests/manual.md` la comparación con el aviso de serie: aspecto, clic, caducidad y `needs login`, con una forma temporal de forzar esta vía que no quede en el código
-- [ ] **T5** Recuperar con el aviso interno las notificaciones que Windows no pueda mostrar · _R4.1, R4.2, R4.3, R6.4_ · depende de: T4
-    - [ ] **T5.1** Añadir a `payload.js` las funciones `signature`, `markInternal` y `takeInternal`, con el contador `internalOnce` a nivel de módulo
-    - [ ] **T5.2** Llevar a un único punto de recuperación los errores de `buildPayload`, el rechazo de `exec` y cualquier código distinto de 0
-    - [ ] **T5.3** En ese punto, marcar la notificación y volver a publicarla con `notify()` y los datos originales, omitiendo los campos ausentes
-    - [ ] **T5.4** Consumir la marca en `init()` y dibujar el aviso interno sin volver a lanzar Windows; al cerrarse la copia fija, volver a publicar lo que quede en la cola
-    - [ ] **T5.5** Ampliar `tests/payload.test.mjs`: firma estable tras volver a publicar, marca consumida una sola vez y dos notificaciones idénticas
-    - [ ] **T5.6** Añadir a `tests/manual.md` y ejecutar los fallos provocados: notificaciones de Herdr desactivadas en Windows, script ausente, error de compilación, escucha sin respuesta y texto sin caracteres admitidos
-    - [ ] **T5.7** Comprobar que cada fallo muestra un solo aviso interno, sin bucle, y que cada éxito no muestra ninguno
+- [x] **T5** Recuperar con el aviso interno las notificaciones que Windows no pueda mostrar · _R4.1, R4.2, R4.3, R6.4_ · depende de: T4
+    - [x] **T5.1** Añadir a `payload.js` las funciones `signature`, `markInternal` y `takeInternal`, con el contador `internalOnce` a nivel de módulo
+    - [x] **T5.2** Llevar a un único punto de recuperación los errores de `buildPayload`, el rechazo de `exec` y cualquier código distinto de 0
+    - [x] **T5.3** En ese punto, marcar la notificación y volver a publicarla con `notify()` y los datos originales, omitiendo los campos ausentes
+    - [x] **T5.4** Consumir la marca en `init()` y dibujar el aviso interno sin volver a lanzar Windows; al cerrarse la copia fija, volver a publicar lo que quede en la cola
+    - [x] **T5.5** Ampliar `tests/payload.test.mjs`: firma estable tras volver a publicar, marca consumida una sola vez y dos notificaciones idénticas
+    - [x] **T5.6** Añadir a `tests/manual.md` y ejecutar los fallos provocados: notificaciones de Herdr desactivadas en Windows, script ausente, error de compilación, escucha sin respuesta y texto sin caracteres admitidos
+    - [x] **T5.7** Comprobar que cada fallo muestra un solo aviso interno, sin bucle, y que cada éxito no muestra ninguno
 - [ ] **T6** Aplicar nivel, icono y duración a la notificación de Windows · _R3.1, R3.2, R3.3, R3.4, R3.5_ · depende de: T5
     - [ ] **T6.1** Normalizar el nivel en `payload.js` a `Info`, `Success`, `Warning` o `Error`, y omitirlo si falta o es desconocido
     - [ ] **T6.2** Calcular la duración: `long` si `timeout` supera 7000 ms y `short` en los demás casos

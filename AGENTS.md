@@ -31,6 +31,8 @@ Comprobado en T1:
 - `cx.spawn(fn, { owner: null })` no sobrevive al cierre de su copia: empieza, pero no continúa tras el siguiente `await`, aunque quede otra copia abierta. No depende de cuándo se cierre.
 - Si el aviso sigue abierto mientras espera a `exec`, herdr-app dibuja un recuadro vacío durante unos 0,8 s. `"overlay": { "frame": "none" }` en `mod.json` no lo quita en los avisos.
 - Una copia fija del mod en `floating` puede hacer el trabajo: el aviso deja los datos en una cola a nivel de módulo y se cierra en `init()`. La copia fija ocupa 0 × 0 y no se ve ningún recuadro.
+- Lo que se ejecuta dentro de la llamada de una copia pertenece a esa copia, aunque sea la continuación de una tarea de otra. Si un aviso despierta a la copia fija resolviendo una promesa, las tareas que esta lance se cortan al cerrarse el aviso: el `exec` ya iniciado sigue, pero su resultado se pierde. Por eso la copia fija consulta la cola con `cx.sleep`.
+- Cambiar cualquier fichero del mod lo recarga. Durante unos segundos la copia fija y los avisos pueden no compartir el estado de módulo. Al instalarlo ocurre una vez, porque herdr-app escribe `gpui-kit.d.ts` y `jsconfig.json`.
 - Un proceso iniciado con `Start-Process -WindowStyle Hidden` sin redirecciones sobrevive al `exec` que lo lanzó y no lo deja esperando.
 - Desde el `exec` hasta que Windows acepta la notificación pasan entre 0,7 y 1 s. Cada proceso de escucha ocupa unos 90 MB.
 - Una sola escucha atiende varias notificaciones por una canalización con nombre: 20 pendientes ocupan 86 MB en total. Con tres lanzadores a la vez, el mutex deja una sola. La respuesta tarda 1,5 s en frío y 0,6 s en caliente, con los 500 ms de margen para `Failed` incluidos.

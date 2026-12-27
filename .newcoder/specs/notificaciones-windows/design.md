@@ -76,7 +76,7 @@ sequenceDiagram
 1. `init()` mira `props()`. Con `float` es la copia fija; en otro caso es una copia de aviso.
 2. La copia de aviso copia `props()`. Si la notificación está marcada para el aviso interno, la dibuja y termina.
 3. En otro caso deja los datos en la cola y cierra el overlay en el propio `init()`. No se ve ningún recuadro.
-4. La copia fija sanea y codifica los datos y ejecuta el lanzador. Las entregas no se esperan unas a otras.
+4. La copia fija consulta la cola cada 100 ms, sanea y codifica los datos y ejecuta el lanzador. Las entregas no se esperan unas a otras.
 5. La escucha muestra la notificación, espera 500 ms por si llega `Failed` y responde `ok`.
 
 **Sin copia fija**
@@ -87,7 +87,7 @@ sequenceDiagram
 **Recuperación**
 
 - Cualquier fallo (`exec` rechazado, código distinto de 0 o error al preparar la carga) lleva al mismo punto: el mod marca la notificación y vuelve a publicarla con `notify()`.
-- La copia nueva consume la marca y dibuja el aviso interno. Así recibe su `timeout` completo y no se forma un bucle.
+- La marca caduca a los 5 s si nadie la consume. La copia nueva la consume y dibuja el aviso interno. Así recibe su `timeout` completo y no se forma un bucle.
 - Al cerrarse la copia fija (por ejemplo, al cambiar de layout), vuelve a publicar como aviso interno lo que quede en la cola sin empezar.
 - Si `platform` no es `windows`, el mod dibuja directamente el aviso interno.
 
@@ -153,7 +153,7 @@ Los campos ausentes se omiten. La carga viaja como `encodeURIComponent(JSON.stri
 
 **Estado en memoria**
 
-- `internalOnce: Map<firma, contador>` a nivel de módulo. La firma es el JSON de los campos `title`, `body`, `level`, `icon`, `action` y `timeout`, en orden fijo.
+- `internalOnce: Map<firma, momentos>` a nivel de módulo, con un momento por marca. La firma es el JSON de `title`, `body`, `level`, `icon`, `action` y `timeout`, en orden fijo, con las claves de la acción ordenadas y el nivel `info` si falta.
 - No se guarda el contenido de las notificaciones en disco.
 
 ## Interfaces
@@ -323,7 +323,7 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 | El arranque de dos procesos retrasa el aviso | Medirlo en la prueba inicial. |
 | Un texto intenta inyectar código, marcado o argumentos | Carga codificada, nodos de texto, ejecución sin shell y pruebas con los caracteres de R6.1. |
 | Un icono provoca acceso a la red | Rechazar URL y rutas UNC. |
-| Dos notificaciones idénticas coinciden durante una recuperación | La marca es un contador. Pueden intercambiar la vía, pero cada una conserva una entrega. |
+| Dos notificaciones idénticas coinciden durante una recuperación | Hay una marca por notificación. Pueden intercambiar la vía, pero cada una conserva una entrega. |
 | Hay varias ventanas o instancias de herdr-app | Se da soporte a la instancia habitual. La acción hereda `HERDR_APP_HOME`; el foco puede elegir otra ventana, y se documenta. |
 | Herdr está instalado en otra ruta | Comprobar que el ejecutable existe y usar el aviso interno si falta. Repetir las pruebas con cada versión importante. |
 | La escucha se cierra de golpe y deja la clave en el registro | No tiene efecto sin proceso. La siguiente escucha la reutiliza y la borra al terminar. |

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildPayload, encodePayload } from "../mods/windows-toast/payload.js";
+import { buildPayload, encodePayload, markInternal, signature, takeInternal } from "../mods/windows-toast/payload.js";
 
 const decode = (encoded) => JSON.parse(decodeURIComponent(encoded));
 
@@ -44,4 +44,33 @@ test("rejects a notification without text", () => {
 test("rejects a payload that doesn't fit in the command line", () => {
   assert.ok(encodePayload(buildPayload({ title: "🚀".repeat(200), body: "🚀".repeat(900) })).length < 24000);
   assert.throws(() => encodePayload({ v: 1, title: "x".repeat(24000) }), /too long/);
+});
+
+test("the signature survives notify(), which may reorder or fill in fields", () => {
+  const sent = { title: "t", action: { name: "agent.focus", args: { terminal: "t7", b: { y: 1, x: 2 } } } };
+  const received = { action: { args: { b: { x: 2, y: 1 }, terminal: "t7" }, name: "agent.focus" }, body: "", level: "info", overlay: "o1", title: "t" };
+  assert.equal(signature(sent), signature(received));
+  assert.notEqual(signature(sent), signature({ ...sent, title: "other" }));
+  assert.notEqual(signature(sent), signature({ ...sent, action: { name: "agent.focus", args: { terminal: "t8" } } }));
+});
+
+test("notificaciones-windows:R4.1 only a marked notification goes to the in-app toast", () => {
+  assert.equal(takeInternal({ title: "not marked" }), false);
+});
+
+test("notificaciones-windows:R4.2 a mark works once", () => {
+  markInternal({ title: "once" });
+  assert.equal(takeInternal({ title: "once" }), true);
+  assert.equal(takeInternal({ title: "once" }), false);
+});
+
+test("notificaciones-windows:R4.3 two equal notifications have a mark each", () => {
+  markInternal({ title: "twice" });
+  markInternal({ title: "twice" });
+  assert.deepEqual([1, 2, 3].map(() => takeInternal({ title: "twice" })), [true, true, false]);
+});
+
+test("an unused mark expires", () => {
+  markInternal({ title: "old" }, 1000);
+  assert.equal(takeInternal({ title: "old" }, 6000), false);
 });
