@@ -79,7 +79,11 @@ if ($connection.AsyncWaitHandle.WaitOne(8000)) {
     [void]$slow.WaitForExit(5000)
 }
 Check 'the launcher waits longer while the listener starts' (-not $early -and $slow.HasExited -and $slow.ExitCode -eq 0) "got $($slow.ExitCode)"
-$fake.Dispose(); $mutex.ReleaseMutex()
+$fake.Dispose()
+# The launcher left a listener waiting for the mutex: it must give up first, or it would take over.
+function Get-Listeners { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*$script*-Mode listen*" }) }
+for ($i = 0; $i -lt 40 -and (Get-Listeners).Count; $i++) { Start-Sleep -Milliseconds 500 }
+$mutex.ReleaseMutex()
 
 $listener = Start-Listener 30; $started = Get-Date
 $sq = [string][char]39; $dq = [string][char]34; $tick = [string][char]96
@@ -153,13 +157,13 @@ Start-Sleep -Seconds 2
 [Click]::Send((Get-ItemProperty $key).CustomActivator, $removed)
 Wait-Calls ($before + 1)
 Check 'notificaciones-windows:R5.1 a click that arrives after Windows removes the notification still counts' (@(Get-Calls).Count -eq $before + 1)
-Check 'the listener ends when none is pending' (Wait-End $listener 15)
+Check 'the listener ends when none is pending' (Wait-End $listener 45)
 
 $listener = Start-Listener 60
 $code = Send (Encode @{ v = 1; title = 'T8 cleared' })
 Start-Sleep -Seconds 9
 [Windows.UI.Notifications.ToastNotificationManager]::History.Clear($appId)
-Check 'the listener ends when the last one is cleared' ($code -eq 0 -and -not $listener.HasExited -and (Wait-End $listener 15))
+Check 'the listener ends when the last one is cleared' ($code -eq 0 -and -not $listener.HasExited -and (Wait-End $listener 45))
 
 $listener = Start-Listener 60
 $code = Send (Encode @{ v = 1; title = 'T8 files' })

@@ -73,6 +73,8 @@ public static class ToastHost
     const int IdleSeconds = 5;
     static readonly int Session = Process.GetCurrentProcess().SessionId;
     const int MissingSeconds = 5;
+    // Si se vacía el Centro con el aviso en pantalla, Windows no avisa de que la ha quitado.
+    const int MissingOnScreenSeconds = 30;
     static DateTime lastActivity;
     static int life;
     static int active;
@@ -433,7 +435,7 @@ public static class ToastHost
                 catch (Exception) { /* Windows ya la ha quitado. */ }
                 Pending.Remove(pair.Key);
             }
-            else if (listed == null || !entry.Hidden.HasValue || listed.Contains(pair.Key))
+            else if (listed == null || listed.Contains(pair.Key))
             {
                 entry.Missing = null;
             }
@@ -443,7 +445,8 @@ public static class ToastHost
             {
                 entry.Missing = now;
             }
-            else if ((now - entry.Missing.Value).TotalSeconds > MissingSeconds)
+            else if ((now - entry.Missing.Value).TotalSeconds
+                > (entry.Hidden.HasValue ? MissingSeconds : MissingOnScreenSeconds))
             {
                 Pending.Remove(pair.Key);
             }
