@@ -16,11 +16,11 @@ Mod para herdr-app (la aplicación de escritorio, no la CLI `herdr`) que muestra
 Comprobado el 2026-12-27 con una prueba en Windows 11 y herdr-app 0.1.21:
 
 - Las API WinRT se usan desde `powershell.exe` 5.1.
-- El AppUserModelID de herdr-app es la ruta de su ejecutable, `%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe`. Con él, Windows acepta la notificación sin registrar nada.
+- El AppUserModelID de herdr-app es la ruta de su ejecutable, `%LOCALAPPDATA%\Programs\herdr-app\herdr-app.exe`. Con él, Windows acepta la notificación sin registrar nada, pero los clics del Centro de notificaciones no llegan. El mod usa un id propio con activador COM (más abajo).
 - Leer `ToastNotifier.Setting` antes de la primera notificación falla con 0x80070490, aunque `Show` funciona. No es un fallo de entrega.
 - `Add-Type` no puede referenciar los `.winmd`. `CSharpCodeProvider` sí, y compila en unos 0,2 s.
 - El título y el texto se añaden con `CreateTextNode`, nunca concatenados en el XML.
-- Mientras el proceso que envió la notificación sigue vivo, recibe el evento `Activated`. Desde él, `SetForegroundWindow` trajo Herdr al frente y `herdr-app do agent.focus --terminal <id>` respondió `ok`.
+- Con la notificación en pantalla y el proceso que la envió vivo, llega el evento `Activated`; desde el Centro de notificaciones, no. No basta para atender los clics. Desde él, `SetForegroundWindow` trajo Herdr al frente y `herdr-app do agent.focus --terminal <id>` respondió `ok`.
 
 Comprobado en T1:
 
