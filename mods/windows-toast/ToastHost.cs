@@ -62,7 +62,13 @@ public static class ToastHost
             notifier = ToastNotificationManager.CreateToastNotifier(appId);
             lastDelivery = DateTime.UtcNow;
             string version = Version(watchedFiles);
-            var accept = new Thread(delegate() { Accept(pipeName); });
+            var accept = new Thread(delegate()
+            {
+                // Sin canalización no hay nada que escuchar: termina y deja limpiar a Run.
+                try { Accept(pipeName); }
+                catch (Exception error) { Console.Error.WriteLine(error); }
+                finally { Stop.Set(); }
+            });
             accept.IsBackground = true;
             accept.Start();
 
@@ -105,14 +111,15 @@ public static class ToastHost
             var pipe = new NamedPipeServerStream(
                 pipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
                 PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 4096, 4096, security);
-            IAsyncResult wait = pipe.BeginWaitForConnection(null, null);
-            if (WaitHandle.WaitAny(new[] { Stop, wait.AsyncWaitHandle }) == 0)
-            {
-                pipe.Dispose();
-                return;
-            }
             try
             {
+                // También puede fallar aquí, si el cliente se conecta y se va enseguida.
+                IAsyncResult wait = pipe.BeginWaitForConnection(null, null);
+                if (WaitHandle.WaitAny(new[] { Stop, wait.AsyncWaitHandle }) == 0)
+                {
+                    pipe.Dispose();
+                    return;
+                }
                 pipe.EndWaitForConnection(wait);
             }
             catch (IOException)

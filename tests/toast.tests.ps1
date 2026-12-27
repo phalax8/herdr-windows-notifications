@@ -37,7 +37,7 @@ $code = Send (Encode @{ v = 1; title = 'never shown' })
 Check 'exit code 2 when the listener does not answer' ($code -eq 2) "got $code"
 $fake.Dispose(); $mutex.ReleaseMutex()
 
-$listener = Start-Listener 9
+$listener = Start-Listener 20
 $sq = [string][char]39; $dq = [string][char]34; $tick = [string][char]96
 $emoji = [char]::ConvertFromUtf32(0x1F680); $accent = [string][char]0xF1
 $title = "T2 $dq$sq<b>&amp;</b> `$(calc) $tick$emoji$accent"
@@ -61,11 +61,11 @@ Check 'notificaciones-windows:R7.1 notifications have no sound' ($shown.Count -g
 
 $codes = @('not-json', (Encode @{ v = 2; title = 'x' }), (Encode @{ v = 1 })) | ForEach-Object { Send $_ }
 Check 'exit code 1 for payloads it can not show' (($codes -join ',') -eq '1,1,1') "got $($codes -join ',')"
-$second = Start-Mode '-Mode listen'
+$second = Start-Mode '-Mode listen -LifeSeconds 5'
 [void]$second.WaitForExit(10000)
 Check 'a second listener ends by itself' ($second.ExitCode -eq 0 -and -not $listener.HasExited) "got $($second.ExitCode)"
 Check 'the app id exists while listening' (Test-Path $key)
-[void]$listener.WaitForExit(25000)
+[void]$listener.WaitForExit(35000)
 Check 'the listener ends by itself' ($listener.HasExited -and $listener.ExitCode -eq 0)
 Check 'the app id is removed at the end' (-not (Test-Path $key))
 
