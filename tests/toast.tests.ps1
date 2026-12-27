@@ -67,9 +67,9 @@ $code = Send (Encode @{ v = 1; title = 'never shown' })
 Check 'exit code 2 when the listener does not answer' ($code -eq 2) "got $code"
 $fake.Dispose()
 
-# Holding the mutex keeps the real listener from starting; a fake one answers after 10.5 seconds.
+# Holding the mutex keeps the real listener from starting; a fake one answers after 13 seconds.
 $slow = Start-Mode "-Mode launch -Herdr `"$fakeHerdr`" -Payload $(Encode @{ v = 1; title = 'never shown' })"
-$early = $slow.WaitForExit(10500)
+$early = $slow.WaitForExit(13000)
 $fake = New-Object IO.Pipes.NamedPipeServerStream($pipeName, 'InOut', 1, 'Byte', 'Asynchronous')
 $connection = $fake.BeginWaitForConnection($null, $null)
 if ($connection.AsyncWaitHandle.WaitOne(8000)) {
@@ -81,8 +81,7 @@ if ($connection.AsyncWaitHandle.WaitOne(8000)) {
 Check 'the launcher waits longer while the listener starts' (-not $early -and $slow.HasExited -and $slow.ExitCode -eq 0) "got $($slow.ExitCode)"
 $fake.Dispose()
 # The launcher left a listener waiting for the mutex: it must give up first, or it would take over.
-function Get-Listeners { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*$script*-Mode listen*" }) }
-for ($i = 0; $i -lt 40 -and (Get-Listeners).Count; $i++) { Start-Sleep -Milliseconds 500 }
+for ($i = 0; $i -lt 40 -and @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' AND ParentProcessId=$($slow.Id)").Count; $i++) { Start-Sleep -Milliseconds 500 }
 $mutex.ReleaseMutex()
 
 $listener = Start-Listener 30; $started = Get-Date
