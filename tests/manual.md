@@ -105,4 +105,16 @@ $n = "herdr-windows-toast-$((Get-Process -Id $PID).SessionId)"
 $p = [IO.Pipes.NamedPipeServerStream]::new($n, 'InOut', 1, 'Byte', 'Asynchronous'); $p.BeginWaitForConnection($null, $null); Start-Sleep 60; $p.Dispose()
 ```
 
+### Clic
+
+Las pruebas automáticas cubren la acción, con sus argumentos y sin ella. Aquí se comprueba la ventana, que solo Windows puede traer al frente. Usa un agente simulado con `done` y mira otra aplicación mientras termina.
+
+| Caso | Pasos | Resultado esperado | Criterios |
+|---|---|---|---|
+| En pantalla | Pulsa la notificación con Herdr detrás de otra ventana | Herdr pasa al frente y muestra la pestaña del agente | R5.1, R5.2, R5.3 |
+| Centro de notificaciones | Espera a que se oculte, abre Win+N y púlsala con Herdr minimizado | Igual, y la ventana recupera su tamaño | R5.2, R5.3 |
+| Maximizada y normal | Repite con Herdr en cada estado, minimizándolo antes | Vuelve al estado que tenía | R5.2 |
+| Acción que falla | Cierra la pestaña del agente antes de pulsar | Herdr pasa al frente y no ocurre nada más | R5.5 |
+| Descartar | Cierra la notificación con la X | No ocurre nada | R5.6 |
+
 Al terminar, vuelve a tu layout y borra la copia y la carpeta del mod.

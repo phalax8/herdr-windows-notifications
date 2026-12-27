@@ -2,11 +2,13 @@
 // Lo compila toast.ps1 al arrancar, con el compilador de .NET Framework (C# 5).
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using Windows.Data.Xml.Dom;
@@ -35,6 +37,19 @@ public class ToastActivator : INotificationActivationCallback
 
 public static class ToastHost
 {
+    // Lo que hace falta de cada notificación que aún se puede pulsar.
+    class Entry
+    {
+        public ToastNotification Toast;
+        public string Command;
+        public string Arguments;
+    }
+
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+    const int Restore = 9;
+
     public const string ActivatorId = "5d0c7c0a-6f0e-4d8b-8a37-2b7a4b7e91c4";
 
     // Solo la forma. Los textos se añaden como nodos, nunca dentro de esta cadena.
@@ -44,16 +59,18 @@ public static class ToastHost
     const int FailedMarginMs = 500;
 
     static readonly object Gate = new object();
-    static readonly Dictionary<string, ToastNotification> Pending = new Dictionary<string, ToastNotification>();
+    static readonly Dictionary<string, Entry> Pending = new Dictionary<string, Entry>();
     static readonly HashSet<string> Cancelled = new HashSet<string>();
     static readonly ManualResetEvent Stop = new ManualResetEvent(false);
     static ToastNotifier notifier;
+    static string herdr;
     static DateTime lastDelivery;
     static int active;
 
     // Atiende la canalización hasta que pasa lifeSeconds sin entregas o cambia un fichero del mod.
-    public static void Run(string appId, string pipeName, string[] watchedFiles, int lifeSeconds)
+    public static void Run(string appId, string pipeName, string[] watchedFiles, string herdrPath, int lifeSeconds)
     {
+        herdr = herdrPath;
         var com = new RegistrationServices();
         int cookie = com.RegisterTypeForComClients(
             typeof(ToastActivator), RegistrationClassContext.LocalServer, RegistrationConnectionType.MultipleUse);
@@ -94,9 +111,78 @@ public static class ToastHost
         }
     }
 
+    // Un clic. Un identificador que no está pendiente no hace nada.
     public static void Clicked(string id)
     {
-        lock (Gate) Pending.Remove(id);
+        Entry entry;
+        lock (Gate)
+        {
+            if (id == null || !Pending.TryGetValue(id, out entry)) return;
+            Pending.Remove(id);
+        }
+        // Primero la ventana: Windows solo deja traerla al frente mientras atiende el clic,
+        // y así un fallo de la acción no lo impide.
+        try { BringToFront(); }
+        catch (Exception error) { Log("window: " + error.Message); }
+        try { notifier.Hide(entry.Toast); }
+        catch (Exception) { /* Windows ya la ha quitado. */ }
+        if (entry.Command != null) ThreadPool.QueueUserWorkItem(delegate { RunAction(entry); });
+    }
+
+    static void BringToFront()
+    {
+        foreach (Process process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(herdr)))
+        {
+            using (process)
+            {
+                IntPtr window = process.MainWindowHandle;
+                if (window == IntPtr.Zero) continue;
+                if (IsIconic(window)) ShowWindow(window, Restore);
+                SetForegroundWindow(window);
+                return;
+            }
+        }
+    }
+
+    static void RunAction(Entry entry)
+    {
+        try
+        {
+            string arguments = "do " + Quote(entry.Command);
+            if (entry.Arguments != null) arguments += " " + Quote(entry.Arguments);
+            var start = new ProcessStartInfo(herdr, arguments);
+            start.UseShellExecute = false;
+            start.CreateNoWindow = true;
+            using (Process process = Process.Start(start))
+            {
+                if (!process.WaitForExit(10000)) Log("action: no answer");
+                else if (process.ExitCode != 0) Log("action: exit code " + process.ExitCode);
+            }
+        }
+        catch (Exception error)
+        {
+            Log("action: " + error.Message);
+        }
+    }
+
+    // Un argumento tal como lo separa CommandLineToArgvW: las barras solo se doblan ante comillas.
+    static string Quote(string argument)
+    {
+        var quoted = new StringBuilder("\"");
+        int slashes = 0;
+        foreach (char c in argument)
+        {
+            if (c == '\\') { slashes++; continue; }
+            quoted.Append('\\', c == '"' ? slashes * 2 + 1 : slashes).Append(c);
+            slashes = 0;
+        }
+        return quoted.Append('\\', slashes * 2).Append('"').ToString();
+    }
+
+    // La escucha no tiene consola: se lee con DebugView. Nunca lleva el texto de la notificación.
+    static void Log(string message)
+    {
+        Debugger.Log(0, null, "windows-toast: " + message + "\n");
     }
 
     static string Version(string[] files)
@@ -184,6 +270,12 @@ public static class ToastHost
         string title = Text(data, "title");
         string body = Text(data, "body");
         if (title == null && body == null) return "fail empty payload";
+        object value;
+        data.TryGetValue("action", out value);
+        var action = value as Dictionary<string, object> ?? new Dictionary<string, object>();
+        string command = Text(action, "name");
+        // Un nombre con guion sería una opción de herdr-app, no un comando.
+        if (command != null && command.StartsWith("-")) return "fail bad action";
 
         string setting = Setting();
         if (setting != null) return "fail notifications are " + setting;
@@ -206,7 +298,7 @@ public static class ToastHost
         {
             if (Stop.WaitOne(0)) return null;
             if (Cancelled.Remove(id)) return "fail cancelled";
-            Pending[id] = toast;
+            Pending[id] = new Entry { Toast = toast, Command = command, Arguments = Text(action, "args") };
             lastDelivery = DateTime.UtcNow;
             notifier.Show(toast);
         }
@@ -219,11 +311,11 @@ public static class ToastHost
     {
         lock (Gate)
         {
-            ToastNotification toast;
-            if (Pending.TryGetValue(id, out toast))
+            Entry entry;
+            if (Pending.TryGetValue(id, out entry))
             {
                 Pending.Remove(id);
-                notifier.Hide(toast);
+                notifier.Hide(entry.Toast);
             }
             else
             {
@@ -274,9 +366,9 @@ public static class ToastHost
     {
         lock (Gate)
         {
-            foreach (ToastNotification toast in new List<ToastNotification>(Pending.Values))
+            foreach (Entry entry in new List<Entry>(Pending.Values))
             {
-                try { notifier.Hide(toast); }
+                try { notifier.Hide(entry.Toast); }
                 catch (Exception) { /* Ya no está: no hay nada que retirar. */ }
             }
             Pending.Clear();

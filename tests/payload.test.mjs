@@ -74,3 +74,17 @@ test("an unused mark expires", () => {
   markInternal({ title: "old" }, 1000);
   assert.equal(takeInternal({ title: "old" }, 6000), false);
 });
+
+test("notificaciones-windows:R5.1 sends the action with its arguments as JSON text", () => {
+  const args = { terminal: "t7", note: "a \"b\" \\ ñ" };
+  const { action } = decode(encodePayload(buildPayload({ title: "t", action: { name: "agent.focus", args } })));
+  assert.equal(action.name, "agent.focus");
+  assert.deepEqual(JSON.parse(action.args), args);
+  assert.deepEqual(buildPayload({ title: "t", action: { name: "app.help", args: {} } }).action, { name: "app.help" });
+});
+
+test("notificaciones-windows:R5.4 sends no action when there is none", () => {
+  for (const action of [undefined, null, {}, { name: "" }, { args: { a: 1 } }]) {
+    assert.deepEqual(buildPayload({ title: "t", action }), { v: 1, title: "t" });
+  }
+});

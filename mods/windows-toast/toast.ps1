@@ -5,7 +5,9 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('launch', 'listen')][string]$Mode,
     [string]$Payload = '',
-    [int]$LifeSeconds = 600
+    [int]$LifeSeconds = 600,
+    # Only the tests change it.
+    [string]$Herdr = "$env:LOCALAPPDATA\Programs\herdr-app\herdr-app.exe"
 )
 $ErrorActionPreference = 'Stop'
 $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
@@ -84,7 +86,7 @@ function Get-HostType([string]$Source) {
 # Exit codes: 0 done or another listener is running, 10 compile error, 11 no registry key,
 # 12 herdr-app not found, 1 anything else.
 function Invoke-Listen {
-    if (-not (Test-Path "$env:LOCALAPPDATA\Programs\herdr-app\herdr-app.exe")) { exit 12 }
+    if (-not (Test-Path -LiteralPath $Herdr)) { exit 12 }
     $mutex = New-Object Threading.Mutex($false, "Local\$pipeName")
     # Waiting covers a listener that is just ending.
     try { $owned = $mutex.WaitOne(3000) } catch [Threading.AbandonedMutexException] { $owned = $true }
@@ -100,7 +102,7 @@ function Invoke-Listen {
             Set-ItemProperty $key DisplayName 'Herdr'
             Set-ItemProperty $key CustomActivator "{$($type::ActivatorId)}"
         } catch { exit 11 }
-        $type::Run($appId, $pipeName, [string[]]@($PSCommandPath, $source), $LifeSeconds)
+        $type::Run($appId, $pipeName, [string[]]@($PSCommandPath, $source), $Herdr, $LifeSeconds)
     } finally {
         if (Test-Path $key) { Remove-Item $key -Recurse -Force }
         $mutex.ReleaseMutex()

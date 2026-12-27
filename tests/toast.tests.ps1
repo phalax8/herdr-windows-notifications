@@ -20,13 +20,35 @@ function Start-Mode([string]$Arguments) {
 }
 function Send([string]$Payload) { $p = Start-Mode "-Mode launch -Payload $Payload"; if (-not $p.WaitForExit(20000)) { $p.Kill(); return 'hung' }; $p.ExitCode }
 function Start-Listener([int]$Life) {
-    $p = Start-Mode "-Mode listen -LifeSeconds $Life"
+    $p = Start-Mode "-Mode listen -LifeSeconds $Life -Herdr `"$fakeHerdr`""
     for ($i = 0; $i -lt 100 -and -not ([IO.Directory]::GetFiles('\\.\pipe\') -like "*\$pipeName"); $i++) { Start-Sleep -Milliseconds 100 }
     $p
 }
 function Get-Shown { @([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($appId)) }
 function Get-Texts($Toast) { @($Toast.Content.GetElementsByTagName('text') | ForEach-Object { $_.InnerText }) }
 
+# Clicks through the COM activator, the way Windows does.
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+[ComImport, Guid("53E31837-6600-4A81-9395-75CFFE746F94"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IActivation { void Activate([MarshalAs(UnmanagedType.LPWStr)] string app, [MarshalAs(UnmanagedType.LPWStr)] string args, IntPtr data, uint count); }
+public static class Click {
+  [DllImport("ole32.dll", PreserveSig = false)] static extern void CoCreateInstance([MarshalAs(UnmanagedType.LPStruct)] Guid id, IntPtr outer, uint context, [MarshalAs(UnmanagedType.LPStruct)] Guid iid, [MarshalAs(UnmanagedType.Interface)] out IActivation found);
+  public static void Send(string clsid, string args) { IActivation a; CoCreateInstance(new Guid(clsid), IntPtr.Zero, 4, typeof(IActivation).GUID, out a); a.Activate("Herdr.WindowsToast", args, IntPtr.Zero, 0); Marshal.ReleaseComObject(a); }
+}
+'@
+function Send-Click($Toast) { [Click]::Send((Get-ItemProperty $key).CustomActivator, $Toast.Content.DocumentElement.GetAttribute('launch')) }
+# Stands in for herdr-app: writes down its arguments, one per line, and fails when told to.
+$work = Join-Path ([IO.Path]::GetTempPath()) "windows-toast-tests-$PID"
+[void](New-Item -ItemType Directory $work)
+$fakeHerdr = "$work\fake-herdr.exe"
+Add-Type -OutputType ConsoleApplication -OutputAssembly $fakeHerdr -TypeDefinition @'
+using System; using System.IO; using System.Text;
+static class P { static int Main(string[] a) {
+  File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.NewGuid() + ".log"), string.Join("\n", a), new UTF8Encoding(false));
+  return a.Length > 1 && a[1] == "fails" ? 1 : 0; } }
+'@
+function Get-Calls { @(Get-ChildItem "$work\*.log" | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) }
 $mutex = New-Object Threading.Mutex($false, "Local\$pipeName")
 if (-not $mutex.WaitOne(0)) { 'A listener is running: wait for it to end and try again.'; exit 3 }
 
@@ -59,6 +81,25 @@ Check 'notificaciones-windows:R6.3 nothing in the text becomes markup' ($main -a
 $loud = @($shown | Where-Object { $_.Content.GetElementsByTagName('audio').Item(0).GetAttribute('silent') -ne 'true' })
 Check 'notificaciones-windows:R7.1 notifications have no sound' ($shown.Count -gt 0 -and $loud.Count -eq 0)
 
+$arguments = '{"terminal":"t7","note":"a \"b\" c:\\d\\ ' + $accent + '"}'
+$sent = @(
+    @{ v = 1; title = 'T7 action'; action = @{ name = 'agent.focus'; args = $arguments } },
+    @{ v = 1; title = 'T7 fails'; action = @{ name = 'fails' } },
+    @{ v = 1; title = 'T7 plain' }) | ForEach-Object { Start-Mode "-Mode launch -Payload $(Encode $_)" }
+$sent | ForEach-Object { [void]$_.WaitForExit(20000) }
+$byTitle = @{}; Get-Shown | ForEach-Object { $byTitle[(Get-Texts $_)[0]] = $_ }
+Start-Sleep -Milliseconds 300
+Check 'notificaciones-windows:R5.6 no action runs without a click' (@(Get-Calls).Count -eq 0 -and $byTitle['T7 action'])
+Send-Click $byTitle['T7 plain']; Start-Sleep -Milliseconds 500
+Check 'notificaciones-windows:R5.4 a click without an action runs nothing' (@(Get-Calls).Count -eq 0)
+Send-Click $byTitle['T7 action']; Send-Click $byTitle['T7 action']; Start-Sleep -Milliseconds 700
+$calls = @(Get-Calls)
+Check 'notificaciones-windows:R5.1 a click runs the action once, with its arguments intact' ($calls.Count -eq 1 -and $calls[0] -ceq "do`nagent.focus`n$arguments") "got $($calls -join ' / ')"
+Send-Click $byTitle['T7 fails']; Start-Sleep -Milliseconds 500
+[Click]::Send((Get-ItemProperty $key).CustomActivator, 'unknown'); Start-Sleep -Milliseconds 200
+Check 'a failed action and an unknown click do not stop the listener' (@(Get-Calls).Count -eq 2 -and -not $listener.HasExited)
+Check 'clicked notifications are gone' (@(Get-Shown | Where-Object { (Get-Texts $_)[0] -like 'T7*' }).Count -eq 0)
+
 $codes = @('not-json', (Encode @{ v = 2; title = 'x' }), (Encode @{ v = 1 })) | ForEach-Object { Send $_ }
 Check 'exit code 1 for payloads it can not show' (($codes -join ',') -eq '1,1,1') "got $($codes -join ',')"
 $second = Start-Mode '-Mode listen -LifeSeconds 5'
@@ -73,5 +114,6 @@ $listener = Start-Listener 60
 (Get-Item $script).LastWriteTime = Get-Date
 [void]$listener.WaitForExit(6000)
 Check 'the listener ends when the mod files change' ($listener.HasExited -and -not (Test-Path $key))
+Remove-Item $work -Recurse -Force
 if ($script:failures) { "$script:failures failed"; exit 1 }
 'all passed'

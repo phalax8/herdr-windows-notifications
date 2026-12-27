@@ -31,6 +31,12 @@ export function buildPayload(props) {
   const payload = { v: 1 };
   if (title !== undefined) payload.title = title;
   if (body !== undefined) payload.body = body;
+  const { name, args } = props.action ?? {};
+  if (typeof name === "string" && name) {
+    payload.action = { name };
+    // Como texto: así llega a herdr-app sin que nadie lo reescriba por el camino.
+    if (args && Object.keys(args).length) payload.action.args = JSON.stringify(args);
+  }
   return payload;
 }
 

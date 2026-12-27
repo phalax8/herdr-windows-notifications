@@ -68,15 +68,15 @@ Decisión del 2026-12-27: herdr-app incluirá en su próxima versión la entrega
     - [ ] **T6.5** Añadir en `ToastHost.cs` el texto de atribución, `duration` y el icono como `appLogoOverride`, usando `SetAttribute` para los atributos
     - [ ] **T6.6** Ampliar `tests/payload.test.mjs` con cada nivel, los límites del `timeout`, los tipos de icono y los campos ausentes
     - [ ] **T6.7** Añadir a `tests/manual.md` y ejecutar los casos visuales: cada nivel, icono PNG, icono SVG, icono inexistente y notificación solo con título
-- [ ] **T7** Pasar herdr-app al frente y ejecutar la acción al hacer clic · _R5.1, R5.2, R5.3, R5.4, R5.5, R5.6_ · depende de: T5
-    - [ ] **T7.1** Incluir `action` en la carga con `name` y `args`, y omitirla si no existe
-    - [ ] **T7.2** Atender `Activate` del activador COM en `ToastHost.cs`, buscando la acción por el identificador de `launch` e ignorando el evento `Activated`: localizar la ventana de herdr-app, restaurarla si está minimizada y pasarla al frente antes de ejecutar la acción
-    - [ ] **T7.3** Ejecutar `herdr-app.exe do <name> <json>` con `ProcessStartInfo`, sin shell y con las comillas escapadas según las reglas de Windows; omitir el JSON si no hay argumentos
-    - [ ] **T7.4** Registrar el fallo de la acción sin que afecte al foco
-    - [ ] **T7.5** Dejar de esperar el clic, sin ejecutar la acción, cuando llegue `Dismissed` con `UserCanceled` o `ApplicationHidden`
-    - [ ] **T7.6** Ampliar `tests/payload.test.mjs` con acción con argumentos, sin argumentos y ausente
-    - [ ] **T7.7** Probar el escapado con argumentos que contengan comillas, barras invertidas y espacios
-    - [ ] **T7.8** Añadir a `tests/manual.md` y ejecutar: clic que abre el agente emisor, clic sin acción, acción que falla, descarte sin clic, y ventana normal, minimizada y maximizada
+- [x] **T7** Pasar herdr-app al frente y ejecutar la acción al hacer clic · _R5.1, R5.2, R5.3, R5.4, R5.5, R5.6_ · depende de: T5
+    - [x] **T7.1** Incluir `action` en la carga con `name` y `args`, y omitirla si no existe
+    - [x] **T7.2** Atender `Activate` del activador COM en `ToastHost.cs`, buscando la acción por el identificador de `launch` e ignorando el evento `Activated`: localizar la ventana de herdr-app, restaurarla si está minimizada y pasarla al frente antes de ejecutar la acción
+    - [x] **T7.3** Ejecutar `herdr-app.exe do <name> <json>` con `ProcessStartInfo`, sin shell y con las comillas escapadas según las reglas de Windows; omitir el JSON si no hay argumentos
+    - [x] **T7.4** Registrar el fallo de la acción sin que afecte al foco
+    - [x] **T7.5** Dejar de esperar el clic, sin ejecutar la acción, cuando llegue `Dismissed` con `UserCanceled` o `ApplicationHidden`
+    - [x] **T7.6** Ampliar `tests/payload.test.mjs` con acción con argumentos, sin argumentos y ausente
+    - [x] **T7.7** Probar el escapado con argumentos que contengan comillas, barras invertidas y espacios
+    - [x] **T7.8** Añadir a `tests/manual.md` y ejecutar: clic que abre el agente emisor, clic sin acción, acción que falla, descarte sin clic, y ventana normal, minimizada y maximizada
 - [ ] **T8** Controlar la vida del proceso de escucha y la caducidad de la notificación · _R5.1, R5.6_ · depende de: T7
     - [ ] **T8.1** Sustituir el límite provisional por 30 minutos por notificación, con su `ExpirationTime`, y terminar la escucha cuando no quede ninguna pendiente
     - [ ] **T8.2** Seguir esperando tras `Dismissed: TimedOut`, para atender el clic desde el Centro de notificaciones
