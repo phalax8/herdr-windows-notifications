@@ -45,6 +45,7 @@ function Invoke-Launch {
     $id = [guid]::NewGuid().ToString('N')
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $limit = 10000
+    $startLimit = 16000 # while the listener starts: slow when the computer is busy
     $listener = $null
     while ($clock.ElapsedMilliseconds -lt $limit) {
         $answer = Send-Request "show $id $Payload" 100 ($limit - $clock.ElapsedMilliseconds)
@@ -59,6 +60,7 @@ function Invoke-Launch {
             $arguments = "-MTA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode listen"
             $listener = Start-Process "$PSHOME\powershell.exe" -ArgumentList $arguments -WindowStyle Hidden -PassThru
             [void]$listener.Handle # keeps ExitCode readable after it ends
+            $limit = $startLimit
         }
     }
     [void](Send-Request "cancel $id" 200 500)

@@ -65,7 +65,16 @@ $fake = New-Object IO.Pipes.NamedPipeServerStream($pipeName, 'InOut', 4, 'Byte',
 [void]$fake.BeginWaitForConnection($null, $null)
 $code = Send (Encode @{ v = 1; title = 'never shown' })
 Check 'exit code 2 when the listener does not answer' ($code -eq 2) "got $code"
-$fake.Dispose(); $mutex.ReleaseMutex()
+$fake.Dispose()
+
+# The listener can't start until the mutex is free, as if starting took more than 10 seconds.
+$slow = Start-Mode "-Mode launch -Payload $(Encode @{ v = 1; title = 'slow start' })"
+$waited = $slow.WaitForExit(12000)
+$mutex.ReleaseMutex()
+[void]$slow.WaitForExit(15000)
+Check 'a listener that starts slowly still shows the notification' (-not $waited -and $slow.HasExited -and $slow.ExitCode -eq 0) "got $($slow.ExitCode)"
+(Get-Item $script).LastWriteTime = Get-Date # ends the listener it started
+for ($i = 0; $i -lt 100 -and (Test-Path $key); $i++) { Start-Sleep -Milliseconds 100 }
 
 $listener = Start-Listener 30; $started = Get-Date
 $sq = [string][char]39; $dq = [string][char]34; $tick = [string][char]96

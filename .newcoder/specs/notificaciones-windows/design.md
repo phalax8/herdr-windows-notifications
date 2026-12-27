@@ -190,14 +190,14 @@ exec("powershell.exe", [
   "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
   "-File", `${appHome()}/mods/windows-toast/toast.ps1`,
   "-Mode", "launch", "-Payload", encoded,
-], { timeout: 20000 })
+], { timeout: 30000 })
 ```
 
 | Código | Significado | Respuesta del mod |
 |---|---|---|
 | `0` | Windows aceptó la notificación | Ninguna |
 | `1` | Windows no pudo mostrarla | Aviso interno |
-| `2` | La escucha no respondió en 10 s | Aviso interno |
+| `2` | La escucha no respondió en 10 s, o en 16 s si había que arrancarla | Aviso interno |
 | Otro o rechazo | Error de PowerShell o de `exec` | Aviso interno |
 
 El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título ni texto.
@@ -210,7 +210,7 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 - Si nadie acepta la conexión, el lanzador inicia la escucha con `Start-Process`, ventana oculta y sin redirecciones, y reintenta la conexión. La escucha no debe heredar los canales de salida, porque `exec` podría quedarse esperando.
 - La escucha arranca con `-MTA`, porque atiende cada conexión en un subproceso distinto (comprobado en T1).
 - Un mutex con el mismo nombre garantiza una sola escucha. Si dos lanzadores la inician a la vez, la segunda termina y ambos usan la primera.
-- El plazo total es de 10 s e incluye la escritura, que se bloquea si la escucha no lee. Si vence, el lanzador cancela esa notificación por la canalización antes de declarar el fallo.
+- El plazo total es de 10 s, o de 16 s si el lanzador ha tenido que arrancar la escucha: con el equipo cargado se han medido arranques de hasta 9,5 s. Incluye la escritura, que se bloquea si la escucha no lee. Si vence, el lanzador cancela esa notificación por la canalización antes de declarar el fallo.
 - Al terminar, la escucha deja de aceptar conexiones y libera el mutex antes de salir. Un lanzador que llegue en ese momento no conecta e inicia otra.
 
 **De la escucha a Windows**

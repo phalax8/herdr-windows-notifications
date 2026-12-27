@@ -20,7 +20,7 @@ async function deliver(notification) {
     const payload = encodePayload(buildPayload(notification));
     const script = `${appHome()}/mods/windows-toast/toast.ps1`;
     const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script];
-    const result = await exec("powershell.exe", [...args, "-Mode", "launch", "-Payload", payload], { timeout: 20000 });
+    const result = await exec("powershell.exe", [...args, "-Mode", "launch", "-Payload", payload], { timeout: 30000 });
     if (result.code !== 0) throw new Error(`exit code ${result.code}: ${result.stderr.trim()}`);
   } catch (error) {
     // Sin el título ni el texto de la notificación.
