@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "newcoder": {
+      "command": "newcoder",
+      "args": [
+        "mcp"
+      ],
+      "tools": [
+        "*"
+      ]
+    }
+  }
+}

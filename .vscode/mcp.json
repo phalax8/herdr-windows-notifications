@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "newcoder": {
+      "type": "stdio",
+      "command": "newcoder",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

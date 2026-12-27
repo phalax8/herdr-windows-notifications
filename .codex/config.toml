@@ -1,0 +1,3 @@
+[mcp_servers.newcoder]
+command = "newcoder"
+args = ["mcp"]

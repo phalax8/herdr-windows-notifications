@@ -1,0 +1,8 @@
+language: es
+base_branch: main
+review:
+  depth: standard
+agent:
+  allow: []
+  cloud:
+    enabled: false
