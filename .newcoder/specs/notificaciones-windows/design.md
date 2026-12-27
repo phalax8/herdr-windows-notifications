@@ -25,13 +25,9 @@ El repositorio aún no tiene código: solo la spec y la configuración. El dise�
 - `herdr-app check` ejecuta `init()` de verdad. `checking()` permite evitar efectos secundarios.
 - Los iconos de serie son SVG, un formato que esta versión no lleva a Windows (ver D10).
 
-**Hechos de Windows ya comprobados** (en `AGENTS.md`): AppUserModelID igual a la ruta del ejecutable, WinRT desde `powershell.exe` 5.1, compilación con `CSharpCodeProvider`, y foco y `agent.focus` desde el evento `Activated`.
+**Hechos de Windows ya comprobados** (en `AGENTS.md`): WinRT desde `powershell.exe` 5.1 con `-MTA`, compilación con `CSharpCodeProvider`, una sola escucha para todas las notificaciones, y clic con la ventana minimizada desde el Centro de notificaciones mediante un activador COM.
 
-**Resultados de T1** (en `AGENTS.md`). El supuesto de `owner: null` falló y el del proceso independiente se confirmó. Falta comprobar, antes de construir el resto:
-
-1. El clic con la ventana minimizada.
-2. `herdr-app do <comando> '<json>'` con argumentos, desde el proceso de escucha.
-3. Con No molestar activo, Windows acepta la notificación sin emitir `Failed`.
+**Resultados de T1** (en `AGENTS.md`). Dos supuestos fallaron y cambiaron el diseño: la tarea con `owner: null` se corta (D1), y el evento `Activated` no llega desde el Centro de notificaciones (D6). Los demás se confirmaron.
 
 ## Arquitectura
 
@@ -63,7 +59,7 @@ sequenceDiagram
     alt Windows la acepta
         E-->>L: ok
         L-->>F: código 0
-        W-->>E: Activated (clic)
+        W-->>E: Activate del activador COM (clic)
         E->>H: ventana al frente
         E->>H: herdr-app do acción
     else Falla
@@ -98,7 +94,7 @@ sequenceDiagram
 **Clic**
 
 - La escucha pasa primero la ventana al frente y después ejecuta la acción de esa notificación. Un fallo de la acción no afecta al foco.
-- Solo `Activated` ejecuta acciones. `Dismissed` nunca lo hace.
+- Solo el activador COM ejecuta acciones. El evento `Activated` del objeto puede llegar además con el mismo clic, y se ignora para no repetir la acción. `Dismissed` nunca ejecuta nada.
 - Cada notificación caduca a los 30 minutos. La escucha termina cuando no le queda ninguna pendiente.
 
 ## Componentes
@@ -218,6 +214,9 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 
 **De la escucha a Windows**
 
+- Identidad propia: AppUserModelID `Herdr.WindowsToast`. La escucha crea al arrancar `HKCU\Software\Classes\AppUserModelId\Herdr.WindowsToast` con `DisplayName` = `Herdr` y `CustomActivator` = el CLSID del mod, y la borra al terminar. Si no puede crearla, responde `fail`.
+- La clase del activador se registra solo en el proceso, con `RegisterTypeForComClients`. No se registra ningún ejecutable (`LocalServer32`), así que Windows no puede arrancar nada por su cuenta.
+- El atributo `launch` lleva solo un identificador aleatorio. La acción se busca en la memoria de la escucha; un identificador desconocido no ejecuta nada.
 - Plantilla fija `ToastGeneric`. Título y texto se añaden con `CreateTextNode`; los atributos, con `SetAttribute`.
 - `<audio silent="true"/>` siempre.
 - `duration` en `toast` y el icono como `appLogoOverride`.
@@ -226,7 +225,7 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 
 | Evento | Respuesta |
 |---|---|
-| `Activated` | Ventana al frente, acción si existe y deja de estar pendiente |
+| `Activate` del activador COM | Ventana al frente, acción si existe y deja de estar pendiente |
 | `Dismissed: UserCanceled` o `ApplicationHidden` | Deja de estar pendiente, sin acción |
 | `Dismissed: TimedOut` | Sigue esperando: puede estar en el Centro de notificaciones |
 | `Failed` antes de señalar | Señal `fail` |
@@ -248,8 +247,8 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 
 - **Requisitos:** Windows 11, herdr-app instalado en `%LOCALAPPDATA%\Programs\herdr-app\` y `powershell.exe` 5.1. La comprobación previa se hizo con herdr-app 0.1.21.
 - **Dependencias:** ninguna que instalar. Se usan .NET Framework y los `.winmd` incluidos en Windows.
-- **Instalación:** copiar `mods/windows-toast/` a `~/.config/herdr-app/mods/` y añadir la clave `toast` y el bloque flotante a un layout personal. No se registra nada en Windows ni se piden permisos de administrador.
-- **Desinstalación:** quitar la clave, el bloque flotante y la carpeta.
+- **Instalación:** copiar `mods/windows-toast/` a `~/.config/herdr-app/mods/` y añadir la clave `toast` y el bloque flotante a un layout personal. No se piden permisos de administrador. Mientras hay notificaciones pendientes existe una clave propia en `HKCU`, que la escucha borra al terminar.
+- **Desinstalación:** quitar la clave `toast`, el bloque flotante y la carpeta. Si la escucha se cerró de golpe, puede quedar la clave `HKCU\Software\Classes\AppUserModelId\Herdr.WindowsToast`, que se puede borrar a mano.
 - **Archivos PowerShell:** se guardan solo con ASCII, porque PowerShell 5.1 no interpreta como UTF-8 un script sin BOM.
 - **Verificación automática:** `herdr-app check mods/windows-toast` y `node --test tests/payload.test.mjs`. Node solo se usa en desarrollo.
 - **Verificación en la aplicación:** seguir `tests/manual.md`, porque `check` no cubre los estados asíncronos.
@@ -280,8 +279,11 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 - *Descartado:* esperar el clic sin límite.
 - *Consecuencia:* pasados 30 minutos, la notificación desaparece del Centro de notificaciones.
 
-**D6. Atender el clic con el evento `Activated`**
-- *Descartado:* registrar un protocolo URL o un activador COM. Funcionaría sin un proceso vivo, pero modifica el registro. Además, otra aplicación podría invocar el protocolo sin un clic en la notificación.
+**D6. Atender el clic con un activador COM, registrado mientras vive la escucha**
+- *Descartado:* el evento `Activated` del objeto. T1 demostró que no llega si se pulsa en el Centro de notificaciones.
+- *Descartado:* un protocolo URL. También modifica el registro, y otra aplicación o una página web podría invocarlo sin un clic en la notificación.
+- *Descartado:* un registro permanente con `LocalServer32`. Permitiría clics sin proceso vivo, pero dejaría instalado un ejecutable que Windows puede arrancar.
+- *Consecuencia:* Windows trata estas notificaciones como una aplicación propia, llamada «Herdr», con sus ajustes.
 
 **D7. Ejecutar la acción con `herdr-app do`**
 - *Descartado:* usar `run()` desde el mod. Exigiría un canal de vuelta desde Windows y que el mod siguiera cargado.
@@ -310,7 +312,7 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 |---|---|
 | Falta la copia fija en el layout | Entregar desde la copia de aviso y explicar en el README el recuadro vacío. |
 | La copia fija se cierra durante una entrega (cambio de layout) | Volver a publicar lo que siga en la cola. Una entrega ya iniciada continúa, pero si Windows falla en ese instante no se recupera. |
-| Windows no permite pasar la ventana al frente, o falla si está minimizada | Pedir el foco dentro de `Activated`, antes de ejecutar la acción, y probar ventana normal, minimizada y maximizada. |
+| Windows no permite pasar la ventana al frente | Pedir el foco dentro de `Activate`, antes de ejecutar la acción, y probar ventana normal, minimizada y maximizada. |
 | `Failed` llega después de los 500 ms y se pierde el aviso | Consultar antes `Setting`, provocar fallos en las pruebas y ajustar el margen con los resultados. |
 | El plazo vence justo al mostrar la notificación y aparece un duplicado | Cancelar la notificación en la escucha antes de recuperar. En la ventana residual se prefiere un duplicado a una pérdida. |
 | herdr-app se cierra o el mod se recarga durante la entrega | Limitación aceptada: no queda quien muestre el aviso interno si Windows falla en ese instante. |
@@ -322,7 +324,8 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 | Un icono provoca acceso a la red | Rechazar URL y rutas UNC. |
 | Dos notificaciones idénticas coinciden durante una recuperación | La marca es un contador. Pueden intercambiar la vía, pero cada una conserva una entrega. |
 | Hay varias ventanas o instancias de herdr-app | Se da soporte a la instancia habitual. La acción hereda `HERDR_APP_HOME`; el foco puede elegir otra ventana, y se documenta. |
-| Herdr está instalado en otra ruta o cambia su AppUserModelID | Comprobar que el ejecutable existe y usar el aviso interno si falta. Repetir las pruebas con cada versión importante. |
+| Herdr está instalado en otra ruta | Comprobar que el ejecutable existe y usar el aviso interno si falta. Repetir las pruebas con cada versión importante. |
+| La escucha se cierra de golpe y deja la clave en el registro | No tiene efecto sin proceso. La siguiente escucha la reutiliza y la borra al terminar. |
 
 ## Trazabilidad
 
@@ -348,7 +351,7 @@ El motivo se escribe en `stderr` y el mod lo pasa a `console.log`, sin título n
 | R5.3 | Notificación nativa (`agent.focus`) |
 | R5.4 | Preparación de datos, Notificación nativa |
 | R5.5 | Notificación nativa (foco antes de la acción) |
-| R5.6 | Notificación nativa (solo `Activated` ejecuta la acción) |
+| R5.6 | Notificación nativa (solo el activador COM ejecuta la acción) |
 | R6.1 | Preparación de datos, Lanzador, Notificación nativa |
 | R6.2 | Preparación de datos, Lanzador, Proceso de escucha |
 | R6.3 | Notificación nativa (`CreateTextNode`) |

@@ -9,14 +9,14 @@ owners: [Jose Manuel Aceituno]
 
 # Tareas: notificaciones-windows
 
-- [ ] **T1** Comprobar los cinco supuestos técnicos pendientes y fijar las alternativas de D1 y D4 · _R4.4, R5.1, R5.2_
+- [x] **T1** Comprobar los cinco supuestos técnicos pendientes y fijar las alternativas de D1 y D4 · _R4.4, R5.1, R5.2_
     - [x] **T1.1** Crear un mod de prueba desechable, fuera de `mods/windows-toast/`, que cierre su overlay y siga en una tarea `cx.spawn(fn, { owner: null })`; comprobar que después puede llamar a `exec` y `notify`
     - [x] **T1.2** Comprobar que un proceso iniciado con `Start-Process`, oculto y sin redirecciones, sobrevive al final del `exec` que lo lanzó y no lo deja esperando
-    - [ ] **T1.3** Probar el clic con la ventana de herdr-app normal, minimizada y maximizada
+    - [x] **T1.3** Probar el clic con la ventana de herdr-app visible y minimizada, en pantalla y desde el Centro de notificaciones; normal y maximizada por separado quedan para T7.8
     - [x] **T1.4** Probar `herdr-app do <comando> '<json>'` con argumentos, usando `agent.focus` con `terminal`
     - [x] **T1.5** Comprobar que, con No molestar activo, Windows acepta la notificación sin emitir `Failed`
     - [x] **T1.6** Medir el retraso desde la emisión hasta que aparece la notificación con los dos procesos
-    - [ ] **T1.7** Anotar los resultados en `AGENTS.md` y retirar el mod de prueba
+    - [x] **T1.7** Anotar los resultados en `AGENTS.md` y retirar el mod de prueba
     - [x] **T1.8** Si falla la prueba 1 o la 2, parar y acordar con la persona la alternativa de D1 o D4, y actualizar el diseño antes de seguir
     - [x] **T1.9** Comprobar con un prototipo que una sola escucha atiende varias notificaciones por una canalización con nombre, y medir su memoria
 - [ ] **T2** Mostrar una notificación nativa con título y texto desde `toast.ps1` · _R1.4, R6.1, R6.2, R6.3, R7.1_ · depende de: T1
@@ -24,7 +24,7 @@ owners: [Jose Manuel Aceituno]
     - [ ] **T2.2** Decodificar la carga y leerla como JSON, sin evaluar nunca su contenido como código
     - [ ] **T2.3** Crear `mods/windows-toast/ToastHost.cs` y compilarlo en cada ejecución con `CSharpCodeProvider` y los `.winmd` de Windows
     - [ ] **T2.4** Construir la plantilla `ToastGeneric` con DOM: título y texto con `CreateTextNode`, y `<audio silent="true"/>` siempre
-    - [ ] **T2.5** Usar como AppUserModelID la ruta de `herdr-app.exe` y fallar si el ejecutable no existe
+    - [ ] **T2.5** Crear al arrancar la escucha la clave de `HKCU` con el AppUserModelID propio y el activador COM, borrarla al terminar, y fallar si no se puede crear o si `herdr-app.exe` no existe
     - [ ] **T2.6** Consultar `Setting` antes de `Show`: ignorar `0x80070490` y tratar como fallo cualquier otro valor distinto de `Enabled`
     - [ ] **T2.7** En modo `launch`, entregar la carga por la canalización con nombre, iniciando la escucha si no existe; la escucha responde `ok` tras 500 ms sin `Failed`
     - [ ] **T2.8** Si vencen los 10 s, cancelar la notificación por la canalización antes de declarar el fallo
@@ -68,7 +68,7 @@ owners: [Jose Manuel Aceituno]
     - [ ] **T6.7** Añadir a `tests/manual.md` y ejecutar los casos visuales: cada nivel, icono PNG, icono SVG, icono inexistente y notificación solo con título
 - [ ] **T7** Pasar herdr-app al frente y ejecutar la acción al hacer clic · _R5.1, R5.2, R5.3, R5.4, R5.5, R5.6_ · depende de: T6
     - [ ] **T7.1** Incluir `action` en la carga con `name` y `args`, y omitirla si no existe
-    - [ ] **T7.2** Atender `Activated` en `ToastHost.cs`: localizar la ventana de herdr-app, restaurarla si está minimizada y pasarla al frente antes de ejecutar la acción
+    - [ ] **T7.2** Atender `Activate` del activador COM en `ToastHost.cs`, buscando la acción por el identificador de `launch` e ignorando el evento `Activated`: localizar la ventana de herdr-app, restaurarla si está minimizada y pasarla al frente antes de ejecutar la acción
     - [ ] **T7.3** Ejecutar `herdr-app.exe do <name> <json>` con `ProcessStartInfo`, sin shell y con las comillas escapadas según las reglas de Windows; omitir el JSON si no hay argumentos
     - [ ] **T7.4** Registrar el fallo de la acción sin que afecte al foco
     - [ ] **T7.5** Dejar de esperar el clic, sin ejecutar la acción, cuando llegue `Dismissed` con `UserCanceled` o `ApplicationHidden`
