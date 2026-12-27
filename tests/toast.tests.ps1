@@ -39,22 +39,26 @@ public static class Click {
 '@
 function Send-Click($Toast) { [Click]::Send((Get-ItemProperty $key).CustomActivator, $Toast.Content.DocumentElement.GetAttribute('launch')) }
 # Stands in for herdr-app: writes down its arguments, one per line, and fails when told to.
+$app = $null; $listener = $null
 $work = Join-Path ([IO.Path]::GetTempPath()) "windows-toast-tests-$PID"
 [void](New-Item -ItemType Directory $work)
+try {
 $fakeHerdr = "$work\fake-herdr.exe"
 Add-Type -OutputType ConsoleApplication -OutputAssembly $fakeHerdr -TypeDefinition @'
 using System; using System.IO; using System.Text;
 static class P { static int Main(string[] a) {
-  if (a[0] == "wait") { System.Threading.Thread.Sleep(120000); return 0; }
+  if (a[0] == "wait") { System.Threading.Thread.Sleep(300000); return 0; }
   File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.NewGuid() + ".log"), string.Join("\n", a), new UTF8Encoding(false));
   return a.Length > 1 && a[1] == "fails" ? 1 : 0; } }
 '@
 function Get-Calls { @(Get-ChildItem "$work\*.log" | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) }
-# The listener lives only while "herdr-app" runs.
-$app = Start-Process $fakeHerdr -ArgumentList 'wait' -WindowStyle Hidden -PassThru
+# Waits for that many calls, and a little more in case there is one too many.
+function Wait-Calls([int]$Count) { for ($i = 0; $i -lt 50 -and @(Get-Calls).Count -lt $Count; $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep -Milliseconds 500 }
 function Wait-End($Process, [int]$Seconds) { [void]$Process.WaitForExit($Seconds * 1000); $Process.HasExited -and -not (Test-Path $key) }
 $mutex = New-Object Threading.Mutex($false, "Local\$pipeName")
 if (-not $mutex.WaitOne(0)) { 'A listener is running: wait for it to end and try again.'; exit 3 }
+# The listener lives only while "herdr-app" runs.
+$app = Start-Process $fakeHerdr -ArgumentList 'wait' -WindowStyle Hidden -PassThru
 
 # Nobody answers: a fake listener that accepts and stays silent.
 $fake = New-Object IO.Pipes.NamedPipeServerStream($pipeName, 'InOut', 4, 'Byte', 'Asynchronous')
@@ -98,10 +102,10 @@ Start-Sleep -Milliseconds 300
 Check 'notificaciones-windows:R5.6 no action runs without a click' (@(Get-Calls).Count -eq 0 -and $byTitle['T7 action'])
 Send-Click $byTitle['T7 plain']; Start-Sleep -Milliseconds 500
 Check 'notificaciones-windows:R5.4 a click without an action runs nothing' (@(Get-Calls).Count -eq 0)
-Send-Click $byTitle['T7 action']; Send-Click $byTitle['T7 action']; Start-Sleep -Milliseconds 700
+Send-Click $byTitle['T7 action']; Send-Click $byTitle['T7 action']; Wait-Calls 1
 $calls = @(Get-Calls)
 Check 'notificaciones-windows:R5.1 a click runs the action once, with its arguments intact' ($calls.Count -eq 1 -and $calls[0] -ceq "do`nagent.focus`n$arguments") "got $($calls -join ' / ')"
-Send-Click $byTitle['T7 fails']; Start-Sleep -Milliseconds 500
+Send-Click $byTitle['T7 fails']; Wait-Calls 2
 [Click]::Send((Get-ItemProperty $key).CustomActivator, 'unknown'); Start-Sleep -Milliseconds 200
 Check 'a failed action and an unknown click do not stop the listener' (@(Get-Calls).Count -eq 2 -and -not $listener.HasExited)
 Check 'clicked notifications are gone' (@(Get-Shown | Where-Object { (Get-Texts $_)[0] -like 'T7*' }).Count -eq 0)
@@ -119,15 +123,26 @@ Check 'expired notifications are gone' (@(Get-Shown).Count -eq 0)
 
 # One clicked, the other cleared from the notification center: nothing is left to wait for.
 $listener = Start-Listener 60
-$codes = "$(Send (Encode @{ v = 1; title = 'T8 clicked' })),$(Send (Encode @{ v = 1; title = 'T8 removed' }))"
+$codes = "$(Send (Encode @{ v = 1; title = 'T8 clicked' })),$(Send (Encode @{ v = 1; title = 'T8 removed'; action = @{ name = 'late' } }))"
 Start-Sleep -Seconds 9 # until both leave the screen
 $byTitle = @{}; Get-Shown | ForEach-Object { $byTitle[(Get-Texts $_)[0]] = $_ }
 Check 'notificaciones-windows:R5.1 notifications wait in the notification center' ($codes -eq '0,0' -and $byTitle.Count -eq 2 -and -not $listener.HasExited)
 Send-Click $byTitle['T8 clicked']
 Start-Sleep -Seconds 7
 Check 'the listener stays while one is pending' (-not $listener.HasExited)
+$removed = $byTitle['T8 removed'].Content.DocumentElement.GetAttribute('launch'); $before = @(Get-Calls).Count
 [Windows.UI.Notifications.ToastNotificationManager]::History.Clear($appId)
-Check 'the listener ends when none is pending' (Wait-End $listener 10)
+Start-Sleep -Seconds 2
+[Click]::Send((Get-ItemProperty $key).CustomActivator, $removed)
+Wait-Calls ($before + 1)
+Check 'notificaciones-windows:R5.1 a click that arrives after Windows removes the notification still counts' (@(Get-Calls).Count -eq $before + 1)
+Check 'the listener ends when none is pending' (Wait-End $listener 15)
+
+$listener = Start-Listener 60
+$code = Send (Encode @{ v = 1; title = 'T8 cleared' })
+Start-Sleep -Seconds 9
+[Windows.UI.Notifications.ToastNotificationManager]::History.Clear($appId)
+Check 'the listener ends when the last one is cleared' ($code -eq 0 -and -not $listener.HasExited -and (Wait-End $listener 15))
 
 $listener = Start-Listener 60
 $code = Send (Encode @{ v = 1; title = 'T8 files' })
@@ -138,6 +153,11 @@ $listener = Start-Listener 60
 $code = Send (Encode @{ v = 1; title = 'T8 closing' })
 $app.Kill()
 Check 'notificaciones-windows:R5.6 closing herdr-app takes everything down' ($code -eq 0 -and (Wait-End $listener 5) -and @(Get-Shown).Count -eq 0)
-Remove-Item $work -Recurse -Force
+} finally {
+    # Without "herdr-app" the listener ends by itself and cleans up.
+    if ($app -and -not $app.HasExited) { $app.Kill(); [void]$app.WaitForExit(5000) }
+    if ($listener) { [void]$listener.WaitForExit(10000) }
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
 if ($script:failures) { "$script:failures failed"; exit 1 }
 'all passed'

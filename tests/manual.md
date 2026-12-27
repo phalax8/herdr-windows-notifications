@@ -6,7 +6,7 @@ Lo que las pruebas automáticas no pueden ver. Antes de empezar, pasa las autom�
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/toast.tests.ps1
 ```
 
-Muestran varias notificaciones y tardan menos de un minuto. Si hay una escucha en marcha, terminan con código 3: espera a que acabe.
+Muestran varias notificaciones y tardan entre uno y dos minutos. Si hay una escucha en marcha, terminan con código 3: espera a que acabe.
 
 ## Desde la terminal
 
@@ -127,7 +127,7 @@ Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object Com
 
 | Caso | Pasos | Resultado esperado | Criterios |
 |---|---|---|---|
-| Clic o descarte | Pulsa o cierra la única notificación pendiente | La escucha termina en menos de 10 s | R5.1, R5.6 |
+| Clic o descarte | Pulsa o cierra la única notificación pendiente | La escucha termina en menos de 15 s | R5.1, R5.6 |
 | Sigue pendiente | Deja una notificación en el Centro de notificaciones | La escucha sigue | R5.1 |
 | Cierre de herdr-app | Cierra Herdr con una notificación pendiente | La notificación desaparece y la escucha termina | R5.6 |
 

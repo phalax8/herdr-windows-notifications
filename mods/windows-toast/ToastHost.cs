@@ -45,6 +45,7 @@ public static class ToastHost
         public string Arguments;
         public DateTime Expires;
         public DateTime? Hidden; // Cuándo dejó la pantalla para quedarse en el Centro de notificaciones.
+        public DateTime? Missing; // Desde cuándo falta en él.
     }
 
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -70,6 +71,7 @@ public static class ToastHost
     // Margen sin nada pendiente antes de terminar: deja acabar la acción de un clic
     // y aprovecha el proceso si llega otra notificación enseguida.
     const int IdleSeconds = 5;
+    const int MissingSeconds = 5;
     static DateTime lastActivity;
     static int life;
     static int active;
@@ -423,9 +425,17 @@ public static class ToastHost
                 catch (Exception) { /* Windows ya la ha quitado. */ }
                 Pending.Remove(pair.Key);
             }
-            // Dos segundos de margen: tarda un poco en pasar de la pantalla al Centro.
-            else if (listed != null && entry.Hidden.HasValue && (now - entry.Hidden.Value).TotalSeconds > 2
-                && !listed.Contains(pair.Key))
+            else if (listed == null || !entry.Hidden.HasValue || listed.Contains(pair.Key))
+            {
+                entry.Missing = null;
+            }
+            // Margen: tarda en pasar de la pantalla al Centro, y al pulsarla puede
+            // desaparecer de él antes de que llegue el clic.
+            else if (!entry.Missing.HasValue)
+            {
+                entry.Missing = now;
+            }
+            else if ((now - entry.Missing.Value).TotalSeconds > MissingSeconds)
             {
                 Pending.Remove(pair.Key);
             }
