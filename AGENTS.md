@@ -40,9 +40,9 @@ Comprobado en T1:
 - Con el activador COM, un mismo clic llega dos veces: a `Activate` y al evento `Activated`. Solo hay que atender el primero.
 - Desde `Activate`, con la ventana minimizada, `ShowWindow(SW_RESTORE)` y `SetForegroundWindow` la traen al frente, y `herdr-app do agent.focus '{"terminal":"<id>"}'` abre el terminal. Si el terminal no existe, termina con código 1 y un error en JSON.
 
-## Publicación
+## Publicación (aplazada, ver «Alcance»)
 
-El mod se publica en herdr.dev/mods con el topic `herdr-mod` en el repositorio de GitHub. Necesita `mods/windows-toast/`, `RECIPE.md` y `preview.png` en la raíz. El formato de `RECIPE.md` está en la guía de herdr-app.
+Si se retoma, el mod se publica en herdr.dev/mods con el topic `herdr-mod` en el repositorio de GitHub. Necesita `mods/windows-toast/`, `RECIPE.md` y `preview.png` en la raíz. El formato de `RECIPE.md` está en la guía de herdr-app.
 
 ## Comprobaciones
 
