@@ -52,14 +52,14 @@ Decisión del 2026-12-27: herdr-app incluirá en su próxima versión la entrega
     - [x] **T4.3** Dibujarlo desde `main.js` cuando `platform` no sea `windows`
     - [x] **T4.4** Pasar `herdr-app check mods/windows-toast`
     - [x] **T4.5** Añadir a `tests/manual.md` la comparación con el aviso de serie: aspecto, clic, caducidad y `needs login`, con una forma temporal de forzar esta vía que no quede en el código
-- [ ] **T5** Recuperar con el aviso interno las notificaciones que Windows no pueda mostrar · _R4.1, R4.2, R4.3, R6.4_ · depende de: T4
+- [x] **T5** Recuperar con el aviso interno las notificaciones que Windows no pueda mostrar · _R4.1, R4.2, R4.3, R6.4_ · depende de: T4
     - [x] **T5.1** Añadir a `payload.js` las funciones `signature`, `markInternal` y `takeInternal`, con el contador `internalOnce` a nivel de módulo
     - [x] **T5.2** Llevar a un único punto de recuperación los errores de `buildPayload`, el rechazo de `exec` y cualquier código distinto de 0
     - [x] **T5.3** En ese punto, marcar la notificación y volver a publicarla con `notify()` y los datos originales, omitiendo los campos ausentes
     - [x] **T5.4** Consumir la marca en `init()` y dibujar el aviso interno sin volver a lanzar Windows; al cerrarse la copia fija, volver a publicar lo que quede en la cola
     - [x] **T5.5** Ampliar `tests/payload.test.mjs`: firma estable tras volver a publicar, marca consumida una sola vez y dos notificaciones idénticas
-    - [ ] **T5.6** Añadir a `tests/manual.md` y ejecutar los fallos provocados: notificaciones de Herdr desactivadas en Windows, script ausente, error de compilación, escucha sin respuesta y texto sin caracteres admitidos
-    - [ ] **T5.7** Comprobar que cada fallo muestra un solo aviso interno, sin bucle, y que cada éxito no muestra ninguno
+    - [x] **T5.6** Añadir a `tests/manual.md` y ejecutar los fallos provocados: notificaciones de Herdr desactivadas en Windows, script ausente, error de compilación, escucha sin respuesta y texto sin caracteres admitidos
+    - [x] **T5.7** Comprobar que cada fallo muestra un solo aviso interno, sin bucle, y que cada éxito no muestra ninguno
 - [ ] **T6** Aplicar nivel, icono y duración a la notificación de Windows · _R3.1, R3.2, R3.3, R3.4, R3.5_ · depende de: T5
     - [ ] **T6.1** Normalizar el nivel en `payload.js` a `Info`, `Success`, `Warning` o `Error`, y omitirlo si falta o es desconocido
     - [ ] **T6.2** Calcular la duración: `long` si `timeout` supera 7000 ms y `short` en los demás casos
@@ -68,7 +68,7 @@ Decisión del 2026-12-27: herdr-app incluirá en su próxima versión la entrega
     - [ ] **T6.5** Añadir en `ToastHost.cs` el texto de atribución, `duration` y el icono como `appLogoOverride`, usando `SetAttribute` para los atributos
     - [ ] **T6.6** Ampliar `tests/payload.test.mjs` con cada nivel, los límites del `timeout`, los tipos de icono y los campos ausentes
     - [ ] **T6.7** Añadir a `tests/manual.md` y ejecutar los casos visuales: cada nivel, icono PNG, icono SVG, icono inexistente y notificación solo con título
-- [ ] **T7** Pasar herdr-app al frente y ejecutar la acción al hacer clic · _R5.1, R5.2, R5.3, R5.4, R5.5, R5.6_ · depende de: T5
+- [x] **T7** Pasar herdr-app al frente y ejecutar la acción al hacer clic · _R5.1, R5.2, R5.3, R5.4, R5.5, R5.6_ · depende de: T5
     - [x] **T7.1** Incluir `action` en la carga con `name` y `args`, y omitirla si no existe
     - [x] **T7.2** Atender `Activate` del activador COM en `ToastHost.cs`, buscando la acción por el identificador de `launch` e ignorando el evento `Activated`: localizar la ventana de herdr-app, restaurarla si está minimizada y pasarla al frente antes de ejecutar la acción
     - [x] **T7.3** Ejecutar `herdr-app.exe do <name> <json>` con `ProcessStartInfo`, sin shell y con las comillas escapadas según las reglas de Windows; omitir el JSON si no hay argumentos
@@ -76,7 +76,7 @@ Decisión del 2026-12-27: herdr-app incluirá en su próxima versión la entrega
     - [x] **T7.5** Dejar de esperar el clic, sin ejecutar la acción, cuando llegue `Dismissed` con `UserCanceled` o `ApplicationHidden`
     - [x] **T7.6** Ampliar `tests/payload.test.mjs` con acción con argumentos, sin argumentos y ausente
     - [x] **T7.7** Probar el escapado con argumentos que contengan comillas, barras invertidas y espacios
-    - [ ] **T7.8** Añadir a `tests/manual.md` y ejecutar: clic que abre el agente emisor, clic sin acción, acción que falla, descarte sin clic, y ventana normal, minimizada y maximizada
+    - [x] **T7.8** Añadir a `tests/manual.md` y ejecutar: clic que abre el agente emisor, clic sin acción, acción que falla, descarte sin clic, y ventana normal, minimizada y maximizada
 - [ ] **T8** Controlar la vida del proceso de escucha y la caducidad de la notificación · _R5.1, R5.6_ · depende de: T7
     - [x] **T8.1** Sustituir el límite provisional por 30 minutos por notificación, con su `ExpirationTime`, y terminar la escucha cuando no quede ninguna pendiente
     - [x] **T8.2** Seguir esperando tras `Dismissed: TimedOut`, para atender el clic desde el Centro de notificaciones
