@@ -6,7 +6,7 @@ Mod para herdr-app (la aplicación de escritorio, no la CLI `herdr`) que muestra
 
 ## Alcance
 
-herdr-app tendrá en su próxima versión un ajuste propio, `"notifications": "system"` (Settings › Alerts), que muestra las notificaciones en Windows. Está en su `master` desde el 2026-12-11 y no en la 0.1.21. Con él activo, herdr-app no abre el mod de avisos. Por eso aquí solo se termina una versión mínima (T4, T5, T7 y T8), que no se publica en la galería.
+herdr-app tendrá en su próxima versión un ajuste propio, `"notifications": "system"` (Settings › Alerts), que muestra las notificaciones en Windows. Está en su `master` desde el 2026-12-11 y no en la 0.1.21. Con él activo, herdr-app no abre el mod de avisos. Por eso aquí solo se termina una versión mínima (T4, T5, T7 y T8), que no se publica en la galería. Quedó terminada el 2026-12-28. T6, T9 y T10 están aplazadas: no las retomes sin que la persona lo pida.
 
 ## herdr-app
 
